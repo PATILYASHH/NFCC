@@ -109,7 +109,11 @@ class NfccWebSocketServer:
                     if action_msg is None:
                         await websocket.send(json.dumps({"type": "action_result", "success": False, "error": "Invalid action message"}))
                         continue
-                    logger.info(f"Executing: {action_msg.action} with params {action_msg.params}")
+                    log_params = action_msg.params
+                    if action_msg.action == "pastePhoneClipboard":
+                        # Phone clips are often passwords / OTPs — keep them out of nfcc.log.
+                        log_params = {"text": f"<{len((log_params or {}).get('text') or '')} chars>"}
+                    logger.info(f"Executing: {action_msg.action} with params {log_params}")
 
                     success, message, data = await asyncio.to_thread(
                         execute_action, action_msg.action, action_msg.params

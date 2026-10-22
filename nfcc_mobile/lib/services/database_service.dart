@@ -10,6 +10,7 @@ import '../models/tracker.dart';
 import '../models/tracker_log.dart';
 import '../models/todo.dart';
 import '../models/todo_completion.dart';
+import 'phone_clipboard_service.dart';
 
 class DatabaseService {
   static final DatabaseService _instance = DatabaseService._();
@@ -267,7 +268,7 @@ class DatabaseService {
 
   Future<int> insertAutomation(Automation automation) async {
     final db = await database;
-    return db.transaction((txn) async {
+    final newId = await db.transaction((txn) async {
       final id = await txn.insert('automations', automation.toMap());
       for (final branch in automation.branches) {
         await _insertBranchTxn(
@@ -277,6 +278,8 @@ class DatabaseService {
       }
       return id;
     });
+    await syncClipboardTriggers();
+    return newId;
   }
 
   Future<void> updateAutomation(Automation automation) async {
@@ -297,11 +300,20 @@ class DatabaseService {
         );
       }
     });
+    await syncClipboardTriggers();
   }
 
   Future<void> deleteAutomation(int id) async {
     final db = await database;
     await db.delete('automations', where: 'id = ?', whereArgs: [id]);
+    await syncClipboardTriggers();
+  }
+
+  /// Native NfcReceiverActivity needs to know, before Flutter is even up,
+  /// which tags must grab the phone clipboard at tap time. Re-pushed after
+  /// every automation write and once at startup.
+  Future<void> syncClipboardTriggers() async {
+    await const PhoneClipboardService().syncTriggers(await getAllAutomations());
   }
 
   // ── Condition Branches ───────────────────────────────────────────────────

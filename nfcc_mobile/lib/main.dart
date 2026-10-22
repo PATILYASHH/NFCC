@@ -16,6 +16,7 @@ void main() async {
 
   await DatabaseService().database;
   await SilentExecutor().init();
+  unawaited(DatabaseService().syncClipboardTriggers());
 
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(

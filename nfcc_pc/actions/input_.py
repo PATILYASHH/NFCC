@@ -4,7 +4,7 @@ import ctypes
 import subprocess
 import time
 
-from ._common import ActionResult, fail, key_press, ok, resolve_key, user32
+from ._common import ActionResult, fail, key_press, ok, resolve_key, set_clipboard_text, user32
 
 
 # ── Keyboard ────────────────────────────────────────────────────────────────
@@ -172,6 +172,22 @@ def set_clipboard(params: dict) -> ActionResult:
     text = params.get("text") or ""
     subprocess.run(["clip"], input=text.encode("utf-16le"), check=False)
     return ok(f"Clipboard set ({len(text)} chars)")
+
+
+def paste_phone_clipboard(params: dict) -> ActionResult:
+    """Phone clipboard → PC: the phone reads its clipboard at tag-tap time
+    and sends it as `text`. We put it on the PC clipboard (so a manual
+    Ctrl+V works too) and paste it into whatever input has focus.
+    """
+    text = params.get("text") or ""
+    if not text:
+        return fail("Phone clipboard was empty")
+    # Windows controls expect CRLF; Android clips use bare LF.
+    text = text.replace("\r\n", "\n").replace("\n", "\r\n")
+    set_clipboard_text(text)
+    time.sleep(0.05)
+    key_press(0x11, 0x56)  # Ctrl+V
+    return ok(f"Pasted {len(text)} chars from phone")
 
 
 def clipboard_history(_: dict) -> ActionResult:

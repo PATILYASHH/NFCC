@@ -10,6 +10,7 @@ import '../models/tracker_log.dart';
 import 'database_service.dart';
 import 'nfc_intent_service.dart';
 import 'pc_connection_service.dart';
+import 'phone_clipboard_service.dart';
 import 'smart_switch_capture_service.dart';
 
 /// Executes automations silently. No UI, no notifications.
@@ -151,9 +152,24 @@ class SilentExecutor {
         // we ship the page that's foreground RIGHT NOW. Native prefers the
         // accessibility snapshot pinned by NfcReceiverActivity at the
         // moment of the tap (see SmartSwitchCapture.kt).
-        final resolved = action.actionType == 'smartSwitch'
+        var resolved = action.actionType == 'smartSwitch'
             ? action.copyWith(params: await SmartSwitchCaptureService().capture())
             : action;
+
+        // Phone clipboard → PC cursor. The clip is read at tap time and
+        // shipped once; it is never stored in the automation.
+        if (action.actionType == PhoneClipboardService.actionType) {
+          final text = await const PhoneClipboardService().captureForTap();
+          if (text == null) {
+            debugPrint('NFCC: Phone clipboard empty or unreadable');
+            return false;
+          }
+          if (text.length > PhoneClipboardService.maxChars) {
+            debugPrint('NFCC: Phone clipboard too large (${text.length} chars)');
+            return false;
+          }
+          resolved = action.copyWith(params: {'text': text});
+        }
         final r = await pc.sendAction(resolved);
         return r?['success'] == true;
       } else {

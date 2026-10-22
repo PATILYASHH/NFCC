@@ -1,6 +1,7 @@
 """Shared helpers for action modules."""
 
 import ctypes
+import subprocess
 import time
 from typing import Any, Dict, Tuple
 
@@ -25,6 +26,26 @@ def key_press(*keys: int) -> None:
     time.sleep(0.05)
     for k in reversed(keys):
         user32.keybd_event(k, 0, 2, 0)
+
+
+def set_clipboard_text(text: str) -> None:
+    """Put Unicode text on the Windows clipboard.
+
+    pyperclip talks to the Win32 clipboard directly (CF_UNICODETEXT), so
+    emoji / non-Latin text survives and no console window flashes under
+    pythonw or the --windowed exe. Falls back to clip.exe if pyperclip is
+    missing or the clipboard is momentarily locked by another app.
+    """
+    try:
+        import pyperclip
+        pyperclip.copy(text)
+        return
+    except Exception:
+        pass
+    subprocess.run(
+        ["clip"], input=text.encode("utf-16le"), check=False,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
 
 
 # Virtual-key code map for friendly names used by sendKeys / typeKeys

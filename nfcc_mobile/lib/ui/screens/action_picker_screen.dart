@@ -273,6 +273,10 @@ class _PcActionsPage extends StatelessWidget {
         // ── Keyboard & Editing ──
         _sectionLabel('KEYBOARD & EDITING'),
         const SizedBox(height: 8),
+        _ActionItem(icon: Icons.phonelink_rounded, color: AppColors.accentCyan,
+            title: 'Paste phone clipboard',
+            subtitle: 'Pastes what you copied on the phone at the PC cursor',
+            onTap: (ctx) => _returnAction(ctx, 'pastePhoneClipboard', ActionTarget.pc)),
         _TextInputItem(icon: Icons.keyboard_rounded, color: AppColors.accentBlue,
             title: 'Type text', hint: 'Text to type at cursor',
             actionType: 'typeText', paramKey: 'text', target: ActionTarget.pc),

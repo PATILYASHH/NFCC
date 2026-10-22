@@ -84,6 +84,7 @@ ACTION_MAP: Dict[str, Handler] = {
     "scrollUp": input_.scroll_up,
     "scrollDown": input_.scroll_down,
     "setClipboard": input_.set_clipboard,
+    "pastePhoneClipboard": input_.paste_phone_clipboard,
     "clipboardHistory": input_.clipboard_history,
     "wait": input_.wait,
 

@@ -95,6 +95,10 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SmartSwitchCapture.CHANNEL)
             .setMethodCallHandler(SmartSwitchCapture(this))
 
+        // Clipboard channel - phone clipboard → PC paste (see ClipboardBridge.kt)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ClipboardBridge.CHANNEL)
+            .setMethodCallHandler(ClipboardBridge(this))
+
         // Event channel for streaming NFC tag data to Flutter
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, NFC_EVENT_CHANNEL)
             .setStreamHandler(object : EventChannel.StreamHandler {

@@ -8,6 +8,8 @@ import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -16,6 +18,8 @@ import android.util.Log
 /**
  * Invisible activity that handles NFC NDEF_DISCOVERED intents.
  * Processes the tag silently and finishes immediately - no UI shown.
+ * (Tags that paste the phone clipboard on the PC wait for window focus
+ * first — see ClipboardBridge.kt.)
  * Sends data to MainActivity's Flutter engine via a static callback.
  */
 class NfcReceiverActivity : Activity() {
@@ -25,33 +29,82 @@ class NfcReceiverActivity : Activity() {
     companion object {
         // Callback to send tag data to Flutter (set by MainActivity)
         var onTagReceived: ((uid: String, ndefText: String?) -> Unit)? = null
+
+        // Upper bound on waiting for window focus before a clipboard tap is
+        // dispatched anyway (without the clip). Focus normally lands <200ms.
+        private const val FOCUS_TIMEOUT_MS = 800L
+    }
+
+    // Tap held back until we get window focus — the only state in which
+    // Android 10+ lets us read the clipboard. See ClipboardBridge.kt.
+    private var pendingDispatch: Pair<String, String?>? = null
+    private val focusHandler = Handler(Looper.getMainLooper())
+    private val focusTimeout = Runnable {
+        Log.w(TAG, "No window focus in ${FOCUS_TIMEOUT_MS}ms — dispatching without clipboard")
+        completePendingDispatch()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Log.d(TAG, "NFC receiver started")
-        handleIntent()
-        finish()
-        @Suppress("DEPRECATION")
-        overridePendingTransition(0, 0)
+        if (!handleIntent()) finishQuietly()
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleIntent()
+        // A second tap while the first is still waiting on focus: send the
+        // first one on now rather than dropping it.
+        pendingDispatch?.let { (uid, ndefText) ->
+            focusHandler.removeCallbacks(focusTimeout)
+            pendingDispatch = null
+            dispatchToFlutter(uid, ndefText)
+        }
+        if (!handleIntent()) finishQuietly()
+        else if (hasWindowFocus()) onWindowFocusChanged(true)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && pendingDispatch != null) {
+            ClipboardBridge.captureForTap(this)
+            completePendingDispatch()
+        }
+    }
+
+    override fun onDestroy() {
+        // Never swallow a tap — if we're torn down before focus arrives,
+        // dispatch it without the clipboard.
+        focusHandler.removeCallbacks(focusTimeout)
+        pendingDispatch?.let { (uid, ndefText) ->
+            pendingDispatch = null
+            dispatchToFlutter(uid, ndefText)
+        }
+        super.onDestroy()
+    }
+
+    private fun completePendingDispatch() {
+        focusHandler.removeCallbacks(focusTimeout)
+        val (uid, ndefText) = pendingDispatch ?: return
+        pendingDispatch = null
+        dispatchToFlutter(uid, ndefText)
+        finishQuietly()
+    }
+
+    private fun finishQuietly() {
         finish()
         @Suppress("DEPRECATION")
         overridePendingTransition(0, 0)
     }
 
-    private fun handleIntent() {
-        val intent = intent ?: return
-        val action = intent.action ?: return
+    /** Returns true when dispatch is deferred until window focus (clipboard tap). */
+    private fun handleIntent(): Boolean {
+        val intent = intent ?: return false
+        val action = intent.action ?: return false
 
         if (action != NfcAdapter.ACTION_NDEF_DISCOVERED &&
             action != NfcAdapter.ACTION_TECH_DISCOVERED &&
-            action != NfcAdapter.ACTION_TAG_DISCOVERED) return
+            action != NfcAdapter.ACTION_TAG_DISCOVERED) return false
 
         Log.d(TAG, "Processing NFC intent: $action")
 
@@ -126,10 +179,23 @@ class NfcReceiverActivity : Activity() {
                     }
                 }
                 vibrateOnce()
-                return
+                return false
             }
         }
 
+        // Tags whose automation pastes the phone clipboard on the PC: hold
+        // the dispatch until onWindowFocusChanged so the clip is readable.
+        if (ClipboardBridge.needsClipboard(this, uid, ndefText)) {
+            pendingDispatch = uid to ndefText
+            focusHandler.postDelayed(focusTimeout, FOCUS_TIMEOUT_MS)
+            return true
+        }
+
+        dispatchToFlutter(uid, ndefText)
+        return false
+    }
+
+    private fun dispatchToFlutter(uid: String, ndefText: String?) {
         // Send to Flutter via static callback for automation execution
         val callback = onTagReceived
         if (callback != null) {

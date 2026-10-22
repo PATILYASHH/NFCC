@@ -85,6 +85,16 @@ Picking **Launch app** in the PC action picker opens a rich picker sheet:
 
 On the PC side this calls the companion's `launch_app` action, which resolves the alias through `APP_ALIASES` (extend in [nfcc_pc/actions/apps.py](../nfcc_pc/actions/apps.py)) and runs the app with the target as its first argument.
 
+## Paste phone clipboard on PC
+
+Copy something on the phone, click into any text box on the PC, tap the tag — the text is pasted at the PC cursor (and left on the PC clipboard).
+
+Setup: create a routine on a tag (stick it near your keyboard) and add the PC action **Keyboard & Editing → Paste phone clipboard**.
+
+- Android 10+ only lets the focused app read the clipboard, so for these tags NFCC's invisible tap handler waits for focus (~100–200 ms) before reading. Android 12+ shows a "NFCC pasted from your clipboard" toast — that's expected. Other tags never touch the clipboard.
+- Text only, up to 100,000 characters. The clip is held in memory for the tap and never saved on the phone; the PC log records only its length.
+- Long buzz = nothing on the phone clipboard, or PC not connected.
+
 ## Troubleshooting
 
 **Tag not reading**

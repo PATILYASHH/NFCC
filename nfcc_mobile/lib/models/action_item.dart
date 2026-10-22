@@ -91,6 +91,7 @@ enum PcActionType {
   scrollUp,
   scrollDown,
   setClipboard,
+  pastePhoneClipboard,
   clipboardHistory,
   wait,
   // Screen
@@ -354,6 +355,8 @@ class ActionItem {
           return IconInfo(0xe313, 'Scroll Down');
         case 'setClipboard':
           return IconInfo(0xe14f, 'Set Clipboard');
+        case 'pastePhoneClipboard':
+          return IconInfo(0xe14f, 'Paste from Phone');
         case 'wait':
           return IconInfo(0xe425, 'Wait');
         // ── Screen (new) ──
