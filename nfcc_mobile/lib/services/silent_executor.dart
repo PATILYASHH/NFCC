@@ -8,6 +8,7 @@ import 'conectr_service.dart';
 import 'database_service.dart';
 import 'nfc_intent_service.dart';
 import 'pc_connection_service.dart';
+import 'orbtr_service.dart';
 import 'planr_service.dart';
 import 'phone_clipboard_service.dart';
 import 'smart_switch_capture_service.dart';
@@ -115,8 +116,6 @@ class SilentExecutor {
   Future<bool> _exec(ActionItem action) async {
     try {
       if (action.target == ActionTarget.pc) {
-        final pc = PcConnectionService();
-        if (!pc.isConnected) return false;
 
         // Smart Switch params are captured at tap time, not at save time —
         // we ship the page that's foreground RIGHT NOW. Native prefers the
@@ -140,6 +139,15 @@ class SilentExecutor {
           }
           resolved = action.copyWith(params: {'text': text});
         }
+        // Paired over ORBTR's encrypted link first; the classic PC
+        // companion (plain WebSocket) only when no ORBTR computer is paired.
+        final viaOrbtr = await OrbtrService().runAction(resolved);
+        if (viaOrbtr != null) {
+          if (!viaOrbtr.ok) debugPrint('ORBTR: ${resolved.actionType}: ${viaOrbtr.error}');
+          return viaOrbtr.ok;
+        }
+        final pc = PcConnectionService();
+        if (!pc.isConnected) return false;
         final r = await pc.sendAction(resolved);
         return r?['success'] == true;
       } else {

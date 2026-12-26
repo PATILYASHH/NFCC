@@ -25,6 +25,9 @@ Run `flutter pub deps` to see the full transitive tree.
 | `cupertino_icons`      | ^1.0.8  | MIT            | iOS-style icons (Flutter stock)            |
 | `shared_preferences`   | ^2.5.5  | BSD-3-Clause   | Tiny local KV store                        |
 | `flutter_map`          | ^8.3.0  | BSD-3-Clause   | Map picker for location writes             |
+| `orbtr_link` (in repo) | path    | MIT            | ORBTR device link: discovery, TLS, pairing |
+| `basic_utils` (via orbtr_link) | ^5.8.2 | MIT     | Self-signed certificates, ECDSA signatures |
+| `pointycastle` (via basic_utils) | ^4.0.0 | MIT   | Crypto primitives (pure Dart)              |
 | `latlong2`             | ^0.9.1  | Apache-2.0     | LatLng data type for flutter_map           |
 
 ## Dev dependencies (not shipped)

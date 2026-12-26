@@ -1,0 +1,98 @@
+name: ORBTR desktop
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'orbtr_desktop/**'
+      - 'packages/orbtr_link/**'
+      - '.github/workflows/desktop.yml'
+  pull_request:
+    paths:
+      - 'orbtr_desktop/**'
+      - 'packages/orbtr_link/**'
+      - '.github/workflows/desktop.yml'
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Link and desktop tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: orbtr_link tests (real TLS pairing on loopback)
+        working-directory: packages/orbtr_link
+        run: |
+          dart pub get
+          dart analyze
+          dart test
+      - name: Desktop tests
+        working-directory: orbtr_desktop
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+
+  build:
+    name: Build ${{ matrix.os }}
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: linux
+            runner: ubuntu-latest
+            out: build/linux/x64/release/bundle
+          - os: windows
+            runner: windows-latest
+            out: build/windows/x64/runner/Release
+          - os: macos
+            runner: macos-latest
+            out: build/macos/Build/Products/Release
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        working-directory: orbtr_desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Linux build tools
+        if: matrix.os == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev
+      - name: Build
+        run: |
+          flutter pub get
+          flutter build ${{ matrix.os }} --release
+      - name: Pack
+        shell: bash
+        run: |
+          cd "${{ matrix.out }}"
+          if [ "${{ matrix.os }}" = "windows" ]; then 7z a "$GITHUB_WORKSPACE/ORBTR-windows.zip" . ; \
+          elif [ "${{ matrix.os }}" = "macos" ]; then ditto -c -k --keepParent ORBTR.app "$GITHUB_WORKSPACE/ORBTR-macos.zip"; \
+          else tar czf "$GITHUB_WORKSPACE/ORBTR-linux.tar.gz" . ; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orbtr-desktop-${{ matrix.os }}
+          path: |
+            ${{ github.workspace }}/ORBTR-*.zip
+            ${{ github.workspace }}/ORBTR-*.tar.gz
+          if-no-files-found: error
+      - name: Attach to GitHub release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ${{ github.workspace }}/ORBTR-*.zip
+            ${{ github.workspace }}/ORBTR-*.tar.gz

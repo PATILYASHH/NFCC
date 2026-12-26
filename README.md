@@ -31,6 +31,7 @@ NFCC turns a cheap NFC sticker into a universal remote, and a pocket NFC toolkit
 - **Tags that tell PLANR** *(new in 1.8)* — switch a tag to "Tell PLANR" and [PLANR](https://github.com/PATILYASHH/PLANR) runs the routine you set for it. Routines, schedules and conditions live in PLANR; NFCC handles the tap.
 - **One action per tag** — a tag can also run one action on this phone or your PC, from 28 phone and 32 PC actions, including **Smart Switch** (open what's on your phone on the PC).
 - **One tag, many jobs** — the same tap can tell PLANR, send CONECTR logs and run its action.
+- **ORBTR desktop** *(new, Windows · macOS · Linux)* — pair your computer with your phone over an encrypted link (check the same six digits on both screens, no cloud), and tags run actions on it: open apps and links, media keys, volume, lock, shortcuts, Smart Switch. See [the protocol](docs/ORBTR_PROTOCOL.md).
 - **Schedules, reminders and to-dos** live in [PLANR](https://github.com/PATILYASHH/PLANR) now. NFCC is for the tap.
 - **Local-first** — everything runs on your LAN. No cloud account, no subscription.
 - **NFC Writer** — write URLs, Wi-Fi credentials, phone numbers, SMS, email, location, UPI payment links and more.

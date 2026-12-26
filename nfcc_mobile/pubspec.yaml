@@ -49,6 +49,10 @@ dependencies:
   flutter_map: ^8.3.0
   latlong2: ^0.9.1
 
+  # ORBTR device link (pairing, TLS, packets), shared with the desktop app
+  orbtr_link:
+    path: ../packages/orbtr_link
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
