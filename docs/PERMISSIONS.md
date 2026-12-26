@@ -62,6 +62,10 @@ The app never queries GPS coordinates, never stores location data, and never sen
 
 Tags that log into XPENC and FITNS talk to the CONECTR app on the same phone through its content provider (`com.yash.xpenc.conectr.nfcc`). NFCC makes no network request for this; CONECTR does the syncing. The `<queries>` entries for `com.yash.xpenc.conectr`, `com.yash.xpenc` and `com.trakvrs.fitns` only let NFCC see whether those apps are installed and open them.
 
+## Tags shared with PLANR
+
+NFCC declares one permission of its own, `com.nfccontrol.permission.READ_TAGS` (a runtime permission, protection level *dangerous*). An app holding it, in practice PLANR after you allow it, can read the names and UIDs of the tags you switched to **Tell PLANR**, through `TagsProvider` (`content://com.nfccontrol.nfcc_mobile.tags/tags`). Nothing else is shared, and nothing can be written. When such a tag is tapped, NFCC sends an explicit broadcast to PLANR's package only (`com.exosynk.planr`), with the tag's UID and name. The `<queries>` entry for `com.exosynk.planr` only lets NFCC see whether PLANR is installed.
+
 # Anti-features declaration
 
 Answers to the categories in https://f-droid.org/en/docs/Anti-Features/.

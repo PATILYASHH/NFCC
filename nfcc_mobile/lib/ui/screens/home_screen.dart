@@ -5,14 +5,11 @@ import '../../services/pc_connection_service.dart';
 import '../../services/silent_executor.dart';
 import '../theme/app_theme.dart';
 import '../widgets/tag_picker_sheet.dart';
-import '../../models/action_item.dart';
-import '../../models/automation.dart';
-import '../../models/condition_branch.dart';
 import 'conectr_logs_screen.dart';
 import 'nfc_writer_screen.dart';
 import 'settings_screen.dart';
-import 'smart_switch_screen.dart';
-import 'tag_actions_screen.dart';
+import 'tag_manager_screen.dart';
+import 'pc_connect_screen.dart';
 import 'tag_toolkit_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -26,8 +23,8 @@ class _HomeScreenState extends State<HomeScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
-  int _routineCount = 0;
-  int _smartSwitchTagCount = 0;
+  int _tagCount = 0;
+  int _pcCount = 0;
   int _logCount = 0;
   int _logsSentToday = 0;
   int _savedTagCount = 0;
@@ -51,7 +48,8 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _loadCounts() async {
     try {
       final db = context.read<DatabaseService>();
-      final routines = await db.getAllAutomations();
+      final tags = await db.getAllTags();
+      final pcs = await db.getPairedPcs();
       final logs = await db.getAllConectrLogs();
       final today = await db.todayScanCounts();
       final sent = await db.todayConectrSends();
@@ -61,8 +59,8 @@ class _HomeScreenState extends State<HomeScreen>
         _logCount = logs.length;
         _tapsToday = today.taps;
         _tapsOkToday = today.ok;
-        _routineCount = routines.length;
-        _smartSwitchTagCount = routines.where(_isSmartSwitchOnly).length;
+        _tagCount = tags.length;
+        _pcCount = pcs.length;
         _logsSentToday = sent;
         _savedTagCount = saved.length;
         _loading = false;
@@ -70,19 +68,6 @@ class _HomeScreenState extends State<HomeScreen>
     } catch (_) {
       if (mounted) setState(() => _loading = false);
     }
-  }
-
-  /// Mirror of SmartSwitchScreen's classifier — keep in sync.
-  /// Used to split the home counts so the Tag actions card doesn't
-  /// double-count Smart Switch tags.
-  static bool _isSmartSwitchOnly(Automation a) {
-    if (a.tagUid == null) return false;
-    if (a.branches.length != 1) return false;
-    final b = a.branches.first;
-    if (b.type != ConditionType.always) return false;
-    if (b.actions.length != 1) return false;
-    final act = b.actions.first;
-    return act.target == ActionTarget.pc && act.actionType == 'smartSwitch';
   }
 
   Future<void> _openAndReload(Widget screen) async {
@@ -305,24 +290,23 @@ class _HomeScreenState extends State<HomeScreen>
           _buildConectrHero(),
           const SizedBox(height: 12),
           _buildCategoryCard(
-            icon: Icons.bolt_rounded,
-            gradient: const [Color(0xFF3B82F6), Color(0xFF00B0FF)],
-            title: 'Tag actions',
-            subtitle: 'Tap a tag to run phone and PC actions',
-            count: _routineCount - _smartSwitchTagCount,
-            countLabel:
-                (_routineCount - _smartSwitchTagCount) == 1 ? 'tag' : 'tags',
-            onTap: () => _openAndReload(const TagActionsScreen()),
+            icon: Icons.nfc_rounded,
+            gradient: const [Color(0xFF3B82F6), Color(0xFF8B5CF6)],
+            title: 'My tags',
+            subtitle: 'Tell PLANR, log to XPENC / FITNS, or run an action',
+            count: _tagCount,
+            countLabel: _tagCount == 1 ? 'tag' : 'tags',
+            onTap: () => _openAndReload(const TagManagerScreen()),
           ),
           const SizedBox(height: 12),
           _buildCategoryCard(
-            icon: Icons.swap_horiz_rounded,
+            icon: Icons.devices_rounded,
             gradient: const [Color(0xFF00B0FF), Color(0xFF22D3EE)],
-            title: 'Smart Switch',
-            subtitle: 'Tag → send the page on your phone to PC',
-            count: _smartSwitchTagCount,
-            countLabel: _smartSwitchTagCount == 1 ? 'tag' : 'tags',
-            onTap: () => _openAndReload(const SmartSwitchScreen()),
+            title: 'Devices',
+            subtitle: 'Pair your PC to run actions on it',
+            count: _pcCount,
+            countLabel: 'paired',
+            onTap: () => _openAndReload(const PcConnectScreen()),
           ),
           const SizedBox(height: 18),
           _buildSimulateTapButton(),
@@ -642,8 +626,8 @@ class _HomeScreenState extends State<HomeScreen>
           const SizedBox(width: 8),
           const Expanded(
             child: Text(
-              'One tag can run a tag action and several CONECTR logs. '
-              'Reminders and to-dos live in PLANR now.',
+              'Schedules, routines and reminders live in PLANR. A tag here '
+              'can start a PLANR routine with a tap.',
               style: TextStyle(
                   color: AppColors.textTertiary, fontSize: 12, height: 1.45),
             ),

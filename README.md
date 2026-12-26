@@ -28,9 +28,9 @@ NFCC turns a cheap NFC sticker into a universal remote, and a pocket NFC toolkit
 
 - **CONECTR logs** *(new in 1.6)* — tap a sticker to log an expense in [XPENC](https://github.com/PATILYASHH/XPENC), and food or water in [FITNS](https://github.com/Parthmagdum/FITNS), through [CONECTR](https://github.com/PATILYASHH/CONECTR). One "Chai" tag can log ₹15 and 100 kcal in a single tap; each entry waits in the app for your Accept. Templates, a double-tap guard, and write-and-pair in one tap.
 - **NFC toolkit** *(new in 1.7)* — read everything on a tag (chip, memory, lock state, every record), copy one tag onto another, erase, lock read-only, and keep **saved tags** with several records to write again any time.
-- **Tag actions** — a tag runs a list of phone and PC actions on every tap. 28 phone actions, 32 PC actions, with an optional "only if" on Wi-Fi or Bluetooth per action.
-- **Smart Switch** — tap to send what's open on your phone to your PC.
-- **One tag, many jobs** — a single tag can run its tag action and several CONECTR logs in one tap.
+- **Tags that tell PLANR** *(new in 1.8)* — switch a tag to "Tell PLANR" and [PLANR](https://github.com/PATILYASHH/PLANR) runs the routine you set for it. Routines, schedules and conditions live in PLANR; NFCC handles the tap.
+- **One action per tag** — a tag can also run one action on this phone or your PC, from 28 phone and 32 PC actions, including **Smart Switch** (open what's on your phone on the PC).
+- **One tag, many jobs** — the same tap can tell PLANR, send CONECTR logs and run its action.
 - **Schedules, reminders and to-dos** live in [PLANR](https://github.com/PATILYASHH/PLANR) now. NFCC is for the tap.
 - **Local-first** — everything runs on your LAN. No cloud account, no subscription.
 - **NFC Writer** — write URLs, Wi-Fi credentials, phone numbers, SMS, email, location, UPI payment links and more.
@@ -110,7 +110,7 @@ npm install && npm run dev
 ## 📚 Documentation
 
 - [Architecture overview](docs/ARCHITECTURE.md) — how phone, PC, and tag talk to each other
-- [User guide](docs/USER_GUIDE.md) — NFC toolkit, tag actions, CONECTR logs, tag pairing
+- [User guide](docs/USER_GUIDE.md) — NFC toolkit, tags, PLANR, CONECTR logs
 - [PC companion networking](docs/PC_COMPANION.md) — ports, reconnect, firewall, VPN
 - [NFC data format](docs/NFC_DATA_FORMAT.md) — what's written to a tag
 - [Android permissions rationale](docs/PERMISSIONS.md) — every permission justified + anti-features declaration

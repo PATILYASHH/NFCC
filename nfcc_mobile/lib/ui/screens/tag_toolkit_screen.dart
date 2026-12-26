@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/nfc_tag.dart';
 import '../../models/saved_tag.dart';
 import '../../models/tag_record.dart';
 import '../../services/database_service.dart';
 import '../../services/nfc_service.dart';
 import '../theme/app_theme.dart';
+import 'tag_screen.dart';
 
 /// NFC toolkit: read everything on a tag, copy it, keep it, write it back,
 /// erase it or lock it. The "NFC tools" half of NFCC.
@@ -309,6 +311,26 @@ class TagInspectorScreen extends StatelessWidget {
     if (context.mounted) snack(context, 'Saved "$name"');
   }
 
+  /// Adds the tag to My tags if it's new, then opens its setup.
+  Future<void> _setUp(BuildContext context) async {
+    final db = context.read<DatabaseService>();
+    var tag = await db.getTagByUid(snapshot.uid);
+    if (tag == null) {
+      final now = DateTime.now();
+      tag = NfcTag(
+          uid: snapshot.uid,
+          tagType: snapshot.chip,
+          firstScanned: now,
+          lastScanned: now,
+          scanCount: 0);
+      await db.insertTag(tag);
+      tag = await db.getTagByUid(snapshot.uid) ?? tag;
+    }
+    if (!context.mounted) return;
+    await Navigator.push(
+        context, MaterialPageRoute(builder: (_) => TagScreen(tag: tag!)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = snapshot;
@@ -408,8 +430,13 @@ class TagInspectorScreen extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
+              FilledButton.icon(
+                onPressed: () => _setUp(context),
+                icon: const Icon(Icons.tune_rounded, size: 18),
+                label: const Text('What this tag does'),
+              ),
               if (s.records.isNotEmpty)
-                FilledButton.icon(
+                OutlinedButton.icon(
                   onPressed: () => _save(context),
                   icon: const Icon(Icons.bookmark_add_rounded, size: 18),
                   label: const Text('Save'),

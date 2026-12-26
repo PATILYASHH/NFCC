@@ -30,6 +30,14 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
+    <!-- PLANR (or another app the user allows) may read which tags send
+         their taps to it, to offer "When this tag is tapped". -->
+    <permission
+        android:name="com.nfccontrol.permission.READ_TAGS"
+        android:label="read your NFCC tags"
+        android:description="@string/read_tags_permission_description"
+        android:protectionLevel="dangerous" />
+
     <application
         android:label="NFCC"
         android:name="${applicationName}"
@@ -102,6 +110,12 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <!-- Tags linked to PLANR, read-only (see TagsProvider.kt). -->
+        <provider
+            android:name=".TagsProvider"
+            android:authorities="com.nfccontrol.nfcc_mobile.tags"
+            android:exported="true"
+            android:readPermission="com.nfccontrol.permission.READ_TAGS" />
     </application>
     <queries>
         <!-- CONECTR (logs from NFC tags into XPENC / FITNS), and the apps
@@ -109,6 +123,8 @@
         <package android:name="com.yash.xpenc.conectr"/>
         <package android:name="com.yash.xpenc"/>
         <package android:name="com.trakvrs.fitns"/>
+        <!-- PLANR: told when a linked tag is tapped. -->
+        <package android:name="com.exosynk.planr"/>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
