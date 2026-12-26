@@ -8,6 +8,7 @@ import 'services/nfc_service.dart';
 import 'services/nfc_intent_service.dart';
 import 'services/silent_executor.dart';
 import 'services/pc_connection_service.dart';
+import 'services/orbtr_service.dart';
 import 'ui/theme/app_theme.dart';
 import 'ui/screens/home_screen.dart';
 
@@ -28,6 +29,9 @@ void main() async {
 
   // Start listening for NFC intents immediately (silent execution)
   // Start NFC listener - silent execution on tag tap
+  // ORBTR: find and stay linked to paired computers.
+  unawaited(OrbtrService().start());
+
   NfcIntentService().startListening(
     onTagDetected: (uid, ndefText) {
       debugPrint('NFCC MAIN: Tag detected! UID=$uid NDEF=$ndefText');
@@ -54,6 +58,7 @@ class NfccApp extends StatelessWidget {
         Provider<DatabaseService>(create: (_) => DatabaseService()),
         Provider<NfcService>(create: (_) => NfcService()),
         Provider<SilentExecutor>(create: (_) => SilentExecutor()),
+        ChangeNotifierProvider<OrbtrService>.value(value: OrbtrService()),
         ChangeNotifierProvider<PcConnectionService>(
             create: (_) => PcConnectionService()),
       ],

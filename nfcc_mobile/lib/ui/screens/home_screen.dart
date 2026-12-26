@@ -3,13 +3,16 @@ import 'package:provider/provider.dart';
 import '../../services/database_service.dart';
 import '../../services/pc_connection_service.dart';
 import '../../services/silent_executor.dart';
+import '../../services/orbtr_service.dart';
+import 'package:orbtr_link/orbtr_link.dart' show PairRequest;
+import 'dart:async';
 import '../theme/app_theme.dart';
 import '../widgets/tag_picker_sheet.dart';
 import 'conectr_logs_screen.dart';
 import 'nfc_writer_screen.dart';
 import 'settings_screen.dart';
 import 'tag_manager_screen.dart';
-import 'pc_connect_screen.dart';
+import 'devices_screen.dart';
 import 'tag_toolkit_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -37,10 +40,48 @@ class _HomeScreenState extends State<HomeScreen>
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
     _loadCounts();
+    _pairSub = OrbtrService().pairRequests.listen(_onPairRequest);
+  }
+
+  StreamSubscription<PairRequest>? _pairSub;
+
+  /// Another device asks to pair: show its code so the person can check it
+  /// matches, then accept or reject.
+  Future<void> _onPairRequest(PairRequest r) async {
+    if (!mounted) return;
+    final code = '${r.code.substring(0, 3)} ${r.code.substring(3)}';
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surfaceHigh,
+        title: Text('Pair with ${r.peer.name}?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Only accept if the other screen shows this same code.',
+                style: TextStyle(color: AppColors.textSecondary)),
+            const SizedBox(height: 16),
+            Text(code, style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: 2)),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Reject')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Accept')),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await r.accept();
+    } else {
+      await r.reject();
+    }
+    _loadCounts();
   }
 
   @override
   void dispose() {
+    _pairSub?.cancel();
     _tabController.dispose();
     super.dispose();
   }
@@ -49,7 +90,8 @@ class _HomeScreenState extends State<HomeScreen>
     try {
       final db = context.read<DatabaseService>();
       final tags = await db.getAllTags();
-      final pcs = await db.getPairedPcs();
+      final pcs = OrbtrService().paired;
+      final legacyPcs = await db.getPairedPcs();
       final logs = await db.getAllConectrLogs();
       final today = await db.todayScanCounts();
       final sent = await db.todayConectrSends();
@@ -60,7 +102,7 @@ class _HomeScreenState extends State<HomeScreen>
         _tapsToday = today.taps;
         _tapsOkToday = today.ok;
         _tagCount = tags.length;
-        _pcCount = pcs.length;
+        _pcCount = pcs.length + legacyPcs.length;
         _logsSentToday = sent;
         _savedTagCount = saved.length;
         _loading = false;
@@ -303,10 +345,10 @@ class _HomeScreenState extends State<HomeScreen>
             icon: Icons.devices_rounded,
             gradient: const [Color(0xFF00B0FF), Color(0xFF22D3EE)],
             title: 'Devices',
-            subtitle: 'Pair your PC to run actions on it',
+            subtitle: 'Pair your computers to run actions on them',
             count: _pcCount,
             countLabel: 'paired',
-            onTap: () => _openAndReload(const PcConnectScreen()),
+            onTap: () => _openAndReload(const DevicesScreen()),
           ),
           const SizedBox(height: 18),
           _buildSimulateTapButton(),
