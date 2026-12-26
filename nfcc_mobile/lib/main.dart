@@ -8,6 +8,7 @@ import 'services/nfc_service.dart';
 import 'services/nfc_intent_service.dart';
 import 'services/silent_executor.dart';
 import 'services/pc_connection_service.dart';
+import 'services/device_requests.dart';
 import 'services/orbtr_service.dart';
 import 'ui/theme/app_theme.dart';
 import 'ui/screens/home_screen.dart';
@@ -31,6 +32,7 @@ void main() async {
   // Start NFC listener - silent execution on tag tap
   // ORBTR: find and stay linked to paired computers.
   unawaited(OrbtrService().start());
+  DeviceRequests.instance.init();
 
   NfcIntentService().startListening(
     onTagDetected: (uid, ndefText) {

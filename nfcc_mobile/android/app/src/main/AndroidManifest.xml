@@ -38,6 +38,14 @@
         android:description="@string/read_tags_permission_description"
         android:protectionLevel="dangerous" />
 
+    <!-- PLANR (or another app the user allows) may ask ORBTR to run one
+         action on the paired computer, like a routine step. -->
+    <permission
+        android:name="com.nfccontrol.permission.RUN_ON_DEVICE"
+        android:label="run actions on your paired computer"
+        android:description="@string/run_on_device_permission_description"
+        android:protectionLevel="dangerous" />
+
     <application
         android:label="NFCC"
         android:name="${applicationName}"
@@ -110,6 +118,21 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <!-- Another app asks to run one action on the paired computer (see DeviceActionActivity.kt). -->
+        <activity
+            android:name=".DeviceActionActivity"
+            android:exported="true"
+            android:permission="com.nfccontrol.permission.RUN_ON_DEVICE"
+            android:launchMode="singleInstance"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity="com.nfccontrol.device_requests">
+            <intent-filter>
+                <action android:name="com.nfccontrol.action.RUN_ON_DEVICE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <!-- Tags linked to PLANR, read-only (see TagsProvider.kt). -->
         <provider
             android:name=".TagsProvider"

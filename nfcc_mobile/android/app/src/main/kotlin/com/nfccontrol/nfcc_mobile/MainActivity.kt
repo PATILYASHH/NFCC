@@ -107,6 +107,11 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PlanrBridge.CHANNEL)
             .setMethodCallHandler(PlanrBridge(applicationContext))
 
+        // Requests from PLANR to run an action on the paired computer (see DeviceActionActivity.kt)
+        val deviceRequests = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DeviceActionActivity.CHANNEL)
+        deviceRequests.setMethodCallHandler(DeviceRequestsBridge(applicationContext))
+        DeviceActionActivity.onRequest = { runOnUiThread { deviceRequests.invokeMethod("check", null) } }
+
         // Event channel for streaming NFC tag data to Flutter
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, NFC_EVENT_CHANNEL)
             .setStreamHandler(object : EventChannel.StreamHandler {
@@ -142,6 +147,12 @@ class MainActivity : FlutterActivity() {
 
         // Check for pending NFC tags saved by NfcReceiverActivity when app was killed
         checkPendingTag()
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        // Requests that come once this engine is gone start ORBTR again instead.
+        DeviceActionActivity.onRequest = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     private fun checkPendingTag() {

@@ -66,6 +66,10 @@ Tags that log into XPENC and FITNS talk to the CONECTR app on the same phone thr
 
 NFCC declares one permission of its own, `com.nfccontrol.permission.READ_TAGS` (a runtime permission, protection level *dangerous*). An app holding it, in practice PLANR after you allow it, can read the names and UIDs of the tags you switched to **Tell PLANR**, through `TagsProvider` (`content://com.nfccontrol.nfcc_mobile.tags/tags`). Nothing else is shared, and nothing can be written. When such a tag is tapped, NFCC sends an explicit broadcast to PLANR's package only (`com.exosynk.planr`), with the tag's UID and name. The `<queries>` entry for `com.exosynk.planr` only lets NFCC see whether PLANR is installed.
 
+## Steps PLANR runs on your computer
+
+ORBTR declares a second permission of its own, `com.nfccontrol.permission.RUN_ON_DEVICE` (runtime, *dangerous*). An app holding it, in practice PLANR after you allow it, may start `DeviceActionActivity` to ask ORBTR to run one action on the computer paired with this phone, like a routine step "On your computer: lock the screen". Only eight actions are accepted (open a link, open an app, play or pause, next track, mute, lock, sleep, screenshot), a link must start with `http://` or `https://`, and the action goes over ORBTR's own encrypted link to a computer you paired. Nothing comes back to the asking app.
+
 # Anti-features declaration
 
 Answers to the categories in https://f-droid.org/en/docs/Anti-Features/.

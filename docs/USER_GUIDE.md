@@ -58,7 +58,7 @@ Everything an NFC tool app does:
 
 ### My tags
 Every tag you tap is listed under **My tags**. Open one to choose what it does, in any mix:
-- **Tell PLANR** — PLANR runs the routine you set for this tag. In PLANR, add a routine that starts *When a tag is tapped* and pick the tag. Routines, schedules, timers and conditions all live in PLANR now.
+- **Tell PLANR** — PLANR runs the routine you set for this tag. In PLANR, add a routine that starts *When you tap an NFC tag*, tap **Allow**, and pick the tag. A PLANR routine can also run a step on your paired computer (*On your computer*: open a link or an app, play or pause, mute, lock, sleep, screenshot); ORBTR sends it over its encrypted link. Routines, schedules, timers and conditions all live in PLANR now.
 - **Run an action** — one action on this phone or your paired PC, like Do Not Disturb, launching VS Code, pasting your phone clipboard on the PC, or **Smart Switch** (open the page you're on, on the PC).
 - **Log to XPENC or FITNS** — through CONECTR, as above.
 
