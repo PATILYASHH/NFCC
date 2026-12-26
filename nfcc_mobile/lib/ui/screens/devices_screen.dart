@@ -3,6 +3,7 @@ import 'package:orbtr_link/orbtr_link.dart';
 import 'package:provider/provider.dart';
 
 import '../../services/orbtr_service.dart';
+import '../../services/phone_alerts_service.dart';
 import '../theme/app_theme.dart';
 import 'pc_connect_screen.dart';
 import 'tag_toolkit_screen.dart' show askText, snack, confirm;
@@ -152,7 +153,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
             const SizedBox(height: 18),
             const _Label('NEARBY'),
             if (nearby.isEmpty)
-              const _Hint('Looking on your Wi-Fi… Both devices need ORBTR open and the same network.'),
+              const _Hint('Looking on your Wi-Fi… Both devices need ORBTR running on the same network.'),
             for (final d in nearby)
               _DeviceTile(
                 icon: iconFor(d.type),
@@ -172,6 +173,24 @@ class _DevicesScreenState extends State<DevicesScreen> {
               icon: const Icon(Icons.lan_rounded, size: 18),
               label: const Text('Connect by address'),
             ),
+            const SizedBox(height: 18),
+            const _Label('IN THE BACKGROUND'),
+            Container(
+              decoration: BoxDecoration(color: AppColors.surfaceElevated, borderRadius: BorderRadius.circular(16)),
+              child: SwitchListTile(
+                value: o.stayConnected,
+                onChanged: (on) => o.setStayConnected(on),
+                activeThumbColor: AppColors.accentWhite,
+                title: const Text('Stay connected in the background',
+                    style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w600)),
+                subtitle: const Text(
+                    'Tags, PLANR and your computer reach this phone with ORBTR closed. A quiet notification shows while it does.',
+                    style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+              ),
+            ),
+            const SizedBox(height: 18),
+            const _Label('ON YOUR COMPUTER'),
+            const _PhoneAlertsSection(),
             const SizedBox(height: 18),
             const _Label('CLASSIC PC COMPANION'),
             _DeviceTile(
@@ -274,4 +293,178 @@ class _DeviceTile extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// Calls and notifications from this phone, shown on paired computers.
+class _PhoneAlertsSection extends StatefulWidget {
+  const _PhoneAlertsSection();
+
+  @override
+  State<_PhoneAlertsSection> createState() => _PhoneAlertsSectionState();
+}
+
+class _PhoneAlertsSectionState extends State<_PhoneAlertsSection> with WidgetsBindingObserver {
+  final _alerts = PhoneAlertsService();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _alerts.refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Back from Android's notification access screen.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _alerts.refresh();
+  }
+
+  Future<void> _turn(Future<void> Function(bool) set, bool on) async {
+    await set(on);
+    if (on && !_alerts.access && mounted) {
+      final go = await confirm(context,
+          title: 'Allow notification access',
+          body: 'Android lets ORBTR see calls and notifications only with notification access. '
+              'On the next screen, find ORBTR and turn it on. ORBTR only sends what you switch on here, '
+              'and only to computers you paired.',
+          action: 'Open settings');
+      if (go) await _alerts.openAccess();
+    }
+  }
+
+  Future<void> _pickApps() async {
+    final apps = await _alerts.installedApps();
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surfaceElevated,
+      builder: (_) => _AppPicker(apps: apps, alerts: _alerts),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _alerts,
+      builder: (context, _) {
+        final a = _alerts;
+        const titleStyle = TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w600);
+        const subStyle = TextStyle(color: AppColors.textSecondary, fontSize: 12);
+        return Container(
+          decoration: BoxDecoration(color: AppColors.surfaceElevated, borderRadius: BorderRadius.circular(16)),
+          child: Column(children: [
+            SwitchListTile(
+              value: a.calls,
+              onChanged: (on) => _turn(a.setCalls, on),
+              activeThumbColor: AppColors.accentWhite,
+              title: const Text('Show calls on my computer', style: titleStyle),
+              subtitle: const Text(
+                  'When this phone rings, your computer shows who is calling with Answer, Decline and Mute. '
+                  'The call itself stays on the phone or your earphones.',
+                  style: subStyle),
+            ),
+            SwitchListTile(
+              value: a.notifications,
+              onChanged: (on) => _turn(a.setNotifications, on),
+              activeThumbColor: AppColors.accentWhite,
+              title: const Text('Show notifications on my computer', style: titleStyle),
+              subtitle: Text(
+                  a.apps.isEmpty
+                      ? 'Only from apps you pick. None picked yet.'
+                      : 'From ${a.apps.length} app${a.apps.length == 1 ? '' : 's'} you picked.',
+                  style: subStyle),
+            ),
+            if (a.notifications)
+              ListTile(
+                onTap: _pickApps,
+                leading: const Icon(Icons.apps_rounded, color: AppColors.textSecondary),
+                title: const Text('Pick apps', style: titleStyle),
+                trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textTertiary),
+              ),
+            if ((a.calls || a.notifications) && !a.access)
+              ListTile(
+                onTap: a.openAccess,
+                leading: const Icon(Icons.warning_amber_rounded, color: Colors.amber),
+                title: const Text('Notification access is off', style: titleStyle),
+                subtitle: const Text('Tap to turn it on for ORBTR. Nothing shows on your computer until then.',
+                    style: subStyle),
+              ),
+          ]),
+        );
+      },
+    );
+  }
+}
+
+class _AppPicker extends StatefulWidget {
+  const _AppPicker({required this.apps, required this.alerts});
+  final List<PhoneApp> apps;
+  final PhoneAlertsService alerts;
+
+  @override
+  State<_AppPicker> createState() => _AppPickerState();
+}
+
+class _AppPickerState extends State<_AppPicker> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _q.toLowerCase();
+    final shown = widget.apps.where((a) => q.isEmpty || a.name.toLowerCase().contains(q)).toList()
+      ..sort((x, y) {
+        final px = widget.alerts.apps.contains(x.package), py = widget.alerts.apps.contains(y.package);
+        if (px != py) return px ? -1 : 1;
+        return x.name.toLowerCase().compareTo(y.name.toLowerCase());
+      });
+    return SafeArea(
+      child: SizedBox(
+        height: MediaQuery.of(context).size.height * 0.75,
+        child: Column(children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 18, 20, 4),
+            child: Text('Which apps can show on your computer?',
+                style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.w700)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: TextField(
+              onChanged: (v) => setState(() => _q = v),
+              style: const TextStyle(color: AppColors.textPrimary),
+              decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search_rounded), hintText: 'Search apps', isDense: true),
+            ),
+          ),
+          Expanded(
+            child: widget.apps.isEmpty
+                ? const Center(
+                    child: Text('No apps found', style: TextStyle(color: AppColors.textSecondary)))
+                : ListView.builder(
+                    itemCount: shown.length,
+                    itemBuilder: (_, i) {
+                      final app = shown[i];
+                      return CheckboxListTile(
+                        value: widget.alerts.apps.contains(app.package),
+                        onChanged: (on) async {
+                          await widget.alerts.setApp(app.package, on == true);
+                          if (mounted) setState(() {});
+                        },
+                        title: Text(app.name, style: const TextStyle(color: AppColors.textPrimary)),
+                        subtitle: Text(app.package,
+                            style: const TextStyle(color: AppColors.textTertiary, fontSize: 11)),
+                      );
+                    },
+                  ),
+          ),
+        ]),
+      ),
+    );
+  }
 }

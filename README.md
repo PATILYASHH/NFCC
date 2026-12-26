@@ -32,6 +32,7 @@ with your tags and history kept.
 
 - 🔗 **Pair your devices** — phone and computer find each other on the same Wi-Fi, or connect by address. Both screens show a six-digit code; accept when they match. Paired devices reconnect by themselves, and a device that pretends to be one of yours is refused.
 - 🖥️ **One desktop app for Windows, macOS and Linux** — runs actions the phone sends: open apps and links, media keys, volume, lock the screen, shortcuts, and **Smart Switch** (open what's on your phone, at the same spot in a YouTube video, on the computer). You can switch actions from phones off with one switch.
+- 📞 **Calls and notifications on your computer** — when your phone rings, the computer shows who's calling with Answer, Decline and Mute. Pick apps (WhatsApp, Gmail…) to show their notifications too. Both are off until you turn them on.
 - 🏷️ **Tags that do things** — a tag can do up to three jobs on one tap:
   - **Tell PLANR**, so the routine you made in [PLANR](https://github.com/PATILYASHH/PLANR) runs
   - **Log to XPENC or FITNS** through CONECTR, like ₹15 and 100 kcal for a chai

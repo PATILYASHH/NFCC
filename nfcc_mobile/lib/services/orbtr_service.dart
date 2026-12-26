@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:orbtr_link/orbtr_link.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -51,6 +52,81 @@ class OrbtrService extends ChangeNotifier {
 
   Future<void> start() => _starting ??= _start();
 
+  // ── For other features (phone alerts) ─────────────────────────────────
+
+  final _handlers = <String, PacketHandler>{};
+  final _computerLinked = StreamController<DeviceLink>.broadcast();
+  Set<String> _openComputers = {};
+
+  /// Answers [type] packets from paired devices, now and after a restart.
+  void handle(String type, PacketHandler handler) {
+    _handlers[type] = handler;
+    _node?.on(type, handler);
+  }
+
+  /// A paired computer just came online.
+  Stream<DeviceLink> get computerLinked => _computerLinked.stream;
+
+  List<DeviceLink> get openComputers => [
+        for (final l in links)
+          if (l.trusted && l.isOpen && l.peer.type != DeviceType.phone && l.peer.type != DeviceType.tablet) l
+      ];
+
+  /// Sends [p] to every paired computer that is online now.
+  void sendToComputers(Packet p) {
+    for (final l in openComputers) {
+      try {
+        l.send(p);
+      } catch (e) {
+        debugPrint('ORBTR: send ${p.type} failed: $e');
+      }
+    }
+  }
+
+  void _linksChanged() {
+    final now = openComputers;
+    for (final l in now) {
+      if (!_openComputers.contains(l.peer.id)) _computerLinked.add(l);
+    }
+    _openComputers = {for (final l in now) l.peer.id};
+  }
+
+  // ── In the background ─────────────────────────────────────────────────
+
+  static const _background = MethodChannel('com.nfccontrol/background');
+  bool _stayConnected = true;
+
+  /// "Stay connected in the background": a quiet notification while ORBTR
+  /// keeps its link with the app closed. On by default; only runs while a
+  /// computer is paired.
+  bool get stayConnected => _stayConnected;
+
+  Future<void> setStayConnected(bool on) async {
+    _stayConnected = on;
+    notifyListeners();
+    await _call('setWanted', {'on': on});
+    await _syncBackground();
+  }
+
+  Future<void> _syncBackground() async {
+    if (_stayConnected && hasPairedComputer) {
+      await _call('start');
+    } else {
+      await _call('stop');
+    }
+  }
+
+  Future<Object?> _call(String method, [Map<String, Object?>? args]) async {
+    try {
+      return await _background.invokeMethod<Object?>(method, args);
+    } on MissingPluginException {
+      return null; // tests, web, desktop
+    } catch (e) {
+      debugPrint('ORBTR: background $method failed: $e');
+      return null;
+    }
+  }
+
   Future<void> _start() async {
     try {
       final dir = Directory('${(await getApplicationSupportDirectory()).path}/orbtr');
@@ -58,10 +134,17 @@ class OrbtrService extends ChangeNotifier {
           name: 'Android phone', type: DeviceType.phone);
       final node = OrbtrNode(identity: identity, trust: FileTrustStore(File('${dir.path}/trust.json')));
       node.onPairRequest.listen(_pairRequests.add);
-      node.onLinksChanged.listen((_) => _refresh());
+      node.onLinksChanged.listen((_) {
+        _linksChanged();
+        _refresh();
+      });
+      _handlers.forEach(node.on);
       node.onDiscovered.listen((_) => notifyListeners());
+      // Many phones drop Wi-Fi broadcasts unless an app asks for them.
+      await _call('multicast', {'on': true});
       await node.start();
       _node = node;
+      _stayConnected = (await _call('wanted')) != false;
       await _refresh();
       await node.reconnectKnown();
     } catch (e) {
@@ -75,6 +158,7 @@ class OrbtrService extends ChangeNotifier {
     if (n == null) return;
     _paired = await n.trust.all();
     notifyListeners();
+    await _syncBackground();
   }
 
   Future<void> rename(String name) async {

@@ -54,4 +54,12 @@ abstract final class PacketType {
   static const shareUrl = 'orbtr.share.url';
   static const shareText = 'orbtr.share.text';
   static const clipboard = 'orbtr.clipboard';
+
+  /// A notification on the phone, a call included: see docs/ORBTR_PROTOCOL.md.
+  static const notification = 'orbtr.notification';
+  static const notificationRemoved = 'orbtr.notification.removed';
+  /// Press one of a notification's buttons on the phone (answer, decline, reply…).
+  static const notificationAction = 'orbtr.notification.action';
+  /// Silence the phone's ringing.
+  static const callMute = 'orbtr.call.mute';
 }

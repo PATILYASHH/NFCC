@@ -15,19 +15,14 @@ import android.os.Build
 import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
 
     private var nfcAdapter: NfcAdapter? = null
-    private var eventSink: EventChannel.EventSink? = null
     private val TAG = "NFCC"
     private val NFC_CHANNEL = "com.nfccontrol/nfc_intent"
-    private val NFC_EVENT_CHANNEL = "com.nfccontrol/nfc_events"
 
-    // Queue tag data if EventChannel is not yet connected
-    private var pendingTagData: Map<String, Any?>? = null
 
     // When true, foreground dispatch is disabled so nfc_manager plugin can handle tags
     private var foregroundDispatchSuppressed = false
@@ -107,35 +102,9 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PlanrBridge.CHANNEL)
             .setMethodCallHandler(PlanrBridge(applicationContext))
 
-        // Requests from PLANR to run an action on the paired computer (see DeviceActionActivity.kt)
-        val deviceRequests = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DeviceActionActivity.CHANNEL)
-        deviceRequests.setMethodCallHandler(DeviceRequestsBridge(applicationContext))
-        DeviceActionActivity.onRequest = { runOnUiThread { deviceRequests.invokeMethod("check", null) } }
-
-        // Event channel for streaming NFC tag data to Flutter
-        EventChannel(flutterEngine.dartExecutor.binaryMessenger, NFC_EVENT_CHANNEL)
-            .setStreamHandler(object : EventChannel.StreamHandler {
-                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
-                    eventSink = events
-                    Log.d(TAG, "EventChannel connected")
-
-                    // Register callback for NfcReceiverActivity (background NFC)
-                    NfcReceiverActivity.onTagReceived = { uid, ndefText ->
-                        val data = mapOf("uid" to uid, "ndefText" to ndefText)
-                        runOnUiThread { eventSink?.success(data) }
-                    }
-
-                    // Send any pending tag data
-                    pendingTagData?.let {
-                        events?.success(it)
-                        pendingTagData = null
-                        Log.d(TAG, "Sent pending tag data")
-                    }
-                }
-                override fun onCancel(arguments: Any?) {
-                    eventSink = null
-                }
-            })
+        // Tag taps, PLANR's requests and the background link answer with or without this
+        // screen: they are set up with the engine (see OrbtrEngine.kt).
+        NfcEvents.register(flutterEngine)
 
         // If NfcReceiverActivity launched us purely to flush a queued tap,
         // remember it so we can call moveTaskToBack once Flutter is done.
@@ -149,9 +118,14 @@ class MainActivity : FlutterActivity() {
         checkPendingTag()
     }
 
+    /** The engine outlives this screen, so ORBTR keeps working in the background. */
+    override fun provideFlutterEngine(context: android.content.Context): FlutterEngine = OrbtrEngine.get(context)
+
+    override fun shouldDestroyEngineWithHost(): Boolean = false
+
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        // Requests that come once this engine is gone start ORBTR again instead.
-        DeviceActionActivity.onRequest = null
+        // What this screen set up points at it: put back the versions that need no screen.
+        OrbtrEngine.registerCommon(flutterEngine, applicationContext)
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -170,7 +144,7 @@ class MainActivity : FlutterActivity() {
         prefs.edit().clear().apply()
 
         Log.d(TAG, "Found pending NFC tag: uid=$uid ndef=$ndefText")
-        pendingTagData = mapOf("uid" to uid, "ndefText" to ndefText, "action" to "pending_recovery")
+        NfcEvents.send(mapOf("uid" to uid, "ndefText" to ndefText, "action" to "pending_recovery"))
     }
 
     override fun onResume() {
@@ -335,17 +309,8 @@ class MainActivity : FlutterActivity() {
             "action" to intent?.action
         )
 
-        // Send to Flutter for automation execution
-        runOnUiThread {
-            if (eventSink != null) {
-                eventSink?.success(data)
-                Log.d(TAG, "Sent tag data to Flutter")
-            } else {
-                // Queue for when EventChannel connects
-                pendingTagData = data
-                Log.d(TAG, "EventChannel not ready, queued tag data")
-            }
-        }
+        // Send to Flutter for automation execution (kept until Dart listens)
+        NfcEvents.send(data)
     }
 
     companion object {

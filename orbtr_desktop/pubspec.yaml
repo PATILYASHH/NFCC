@@ -38,6 +38,7 @@ dependencies:
     path: ../packages/orbtr_link
   path_provider: ^2.1.5
   cupertino_icons: ^1.0.8
+  flutter_local_notifications: ^23.2.0
 
 dev_dependencies:
   flutter_test:
