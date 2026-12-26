@@ -46,6 +46,6 @@ One JSON object per line, at most 1 MiB: `{"type", "id"?, "re"?, "body"}`. A req
 | `orbtr.notification.action` | computer → phone: `{"key","id"}` presses that button on the phone | `{"ok":bool,"error"?}` |
 | `orbtr.call.mute` | computer → phone: `{"key"}` silences the ringer until that call ends | `{"ok":bool,"error"?}` |
 
-Calls and notifications are off until the person turns them on in the phone's Devices screen; notifications only come from the apps they pick. Answer and Decline press the call notification's own buttons, so the phone needs no call permissions. The call's audio stays on the phone.
+Calls and notifications are off until the person turns them on in the phone's Devices screen; notifications only come from the apps they pick. Answer and Decline press the call notification's own buttons, so the phone needs no call permissions. The call's audio stays on the phone; see [CALL_AUDIO.md](CALL_AUDIO.md) for what hearing it on the computer would take.
 
 Action names are the phone's existing PC action types (`launchApp`, `smartSwitch`, `mediaPlayPause`, …). A device that can't run one answers `{"ok":false,"error":"Not on this computer yet"}`.
