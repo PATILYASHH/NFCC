@@ -7,7 +7,13 @@ import '../theme/app_theme.dart';
 enum _TimeFilter { all, today, thisWeek }
 
 class ScanHistoryScreen extends StatefulWidget {
-  const ScanHistoryScreen({super.key});
+  const ScanHistoryScreen({super.key, this.tagUid, this.title});
+
+  /// Only this tag's taps; all tags when null.
+  final String? tagUid;
+
+  /// Shown instead of "Scan History" (the tag's name, say).
+  final String? title;
 
   @override
   State<ScanHistoryScreen> createState() => _ScanHistoryScreenState();
@@ -27,7 +33,9 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
   Future<void> _loadScans() async {
     setState(() => _loading = true);
     final db = context.read<DatabaseService>();
-    final scans = await db.getRecentScans(limit: 50);
+    final scans = widget.tagUid == null
+        ? await db.getRecentScans(limit: 200)
+        : await db.getScansForTag(widget.tagUid!);
     if (!mounted) return;
     setState(() {
       _scans = scans;
@@ -87,9 +95,9 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          'Activity',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+        title: Text(
+          widget.title ?? 'Activity',
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
         ),
       ),
       body: Column(

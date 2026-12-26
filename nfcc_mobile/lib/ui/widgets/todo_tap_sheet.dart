@@ -55,10 +55,9 @@ class _TodoTapSheetState extends State<TodoTapSheet> {
     final t = _todos[i];
     if (t.id == null) return;
     hapticMedium();
-    await context
-        .read<DatabaseService>()
-        .toggleTodoCompletionToday(t.id!, tagUid: null);
-    final fresh = await context.read<DatabaseService>().getTodoById(t.id!);
+    final db = context.read<DatabaseService>();
+    await db.toggleTodoCompletionToday(t.id!, tagUid: null);
+    final fresh = await db.getTodoById(t.id!);
     if (fresh != null && mounted) {
       setState(() => _todos[i] = fresh);
     }

@@ -88,7 +88,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
         ],
       ),
     );
-    if (ok == true) {
+    if (ok == true && mounted) {
       await context.read<DatabaseService>().deleteAutomation(r.id!);
       _load();
     }
@@ -453,7 +453,9 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
     final actionCount = r.branches.fold<int>(0, (s, b) => s + b.actions.length);
     final condTypes = <String>{};
     for (final b in r.branches) {
-      for (final sc in b.subConditions) condTypes.add(sc.type);
+      for (final sc in b.subConditions) {
+        condTypes.add(sc.type);
+      }
     }
     final actionIcons = <IconData>[];
     for (final b in r.branches) {

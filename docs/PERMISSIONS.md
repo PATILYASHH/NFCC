@@ -49,6 +49,19 @@ The app never queries GPS coordinates, never stores location data, and never sen
 | *feature* `android.hardware.camera.flash` (optional) | Phone action: toggle flashlight. |
 | `QUERY_ALL_PACKAGES` | "Launch App" tag action — show the user a picker of their installed apps so they can pick one to launch on tap. The app only reads app labels + package names; it never uploads the list anywhere. |
 
+## Smart Switch (phone → PC handoff, off until the user turns it on)
+
+| Permission | Why |
+| --- | --- |
+| `PACKAGE_USAGE_STATS` | Find which app is in the foreground at the moment of the tap, so Smart Switch hands that app's page to the PC. Granted by the user in Settings → Usage access; read on the tap only, never stored or sent anywhere but the user's own paired PC. |
+| `MEDIA_CONTENT_CONTROL` | Read the playing position of the foreground app's media session (a video's timestamp), so the PC opens it at the same point. |
+| `FOREGROUND_SERVICE` | Keep the Smart Switch capture alive for the moment of the handoff. |
+| `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | The foreground-service type Android 14+ requires for the media-session read above. |
+
+## CONECTR logs (no permission)
+
+Tags that log into XPENC and FITNS talk to the CONECTR app on the same phone through its content provider (`com.yash.xpenc.conectr.nfcc`). NFCC makes no network request for this; CONECTR does the syncing. The `<queries>` entries for `com.yash.xpenc.conectr`, `com.yash.xpenc` and `com.trakvrs.fitns` only let NFCC see whether those apps are installed and open them.
+
 # Anti-features declaration
 
 Answers to the categories in https://f-droid.org/en/docs/Anti-Features/.

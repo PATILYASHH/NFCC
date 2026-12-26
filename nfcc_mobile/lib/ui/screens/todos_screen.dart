@@ -37,7 +37,7 @@ class _TodosScreenState extends State<TodosScreen> {
       backgroundColor: Colors.transparent,
       builder: (_) => _TodoEditorSheet(existing: existing),
     );
-    if (result == null) return;
+    if (result == null || !mounted) return;
     final db = context.read<DatabaseService>();
     if (existing == null) {
       await db.insertTodo(result);
@@ -72,7 +72,7 @@ class _TodosScreenState extends State<TodosScreen> {
         ],
       ),
     );
-    if (ok == true) {
+    if (ok == true && mounted) {
       await context.read<DatabaseService>().deleteTodo(t.id!);
       _load();
     }
@@ -534,7 +534,7 @@ class _TodoEditorSheetState extends State<_TodoEditorSheet> {
   String _recurrence = 'daily';
   String? _reminderTime; // HH:MM
   int _iconCode = Icons.check_circle_rounded.codePoint;
-  int _colorValue = AppColors.accentPurple.value;
+  int _colorValue = AppColors.accentPurple.toARGB32();
   List<String> _tagUids = [];
 
   static const _presets = <_TodoPreset>[
@@ -587,7 +587,7 @@ class _TodoEditorSheetState extends State<_TodoEditorSheet> {
     _recurrence = e?.recurrence ?? 'daily';
     _reminderTime = e?.reminderTime;
     _iconCode = e?.iconCode ?? Icons.check_circle_rounded.codePoint;
-    _colorValue = e?.colorValue ?? AppColors.accentPurple.value;
+    _colorValue = e?.colorValue ?? AppColors.accentPurple.toARGB32();
     _tagUids = [...(e?.tagUids ?? [])];
   }
 
@@ -720,7 +720,7 @@ class _TodoEditorSheetState extends State<_TodoEditorSheet> {
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         itemCount: _presets.length,
-                        separatorBuilder: (_, __) => const SizedBox(width: 8),
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
                         itemBuilder: (_, i) {
                           final p = _presets[i];
                           return GestureDetector(
@@ -729,7 +729,7 @@ class _TodoEditorSheetState extends State<_TodoEditorSheet> {
                               setState(() {
                                 _nameCtrl.text = p.name;
                                 _iconCode = p.icon.codePoint;
-                                _colorValue = p.color.value;
+                                _colorValue = p.color.toARGB32();
                               });
                             },
                             child: Container(
@@ -815,9 +815,9 @@ class _TodoEditorSheetState extends State<_TodoEditorSheet> {
                     Wrap(
                       spacing: 10, runSpacing: 10,
                       children: _colorChoices.map((c) {
-                        final sel = c.value == _colorValue;
+                        final sel = c.toARGB32() == _colorValue;
                         return GestureDetector(
-                          onTap: () => setState(() => _colorValue = c.value),
+                          onTap: () => setState(() => _colorValue = c.toARGB32()),
                           child: Container(
                             width: 32, height: 32,
                             decoration: BoxDecoration(

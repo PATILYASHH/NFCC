@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import '../models/action_item.dart';
 import '../models/automation.dart';
 import '../models/condition_branch.dart';
@@ -146,16 +147,29 @@ class AutomationEngine {
     );
   }
 
+  /// Runs on the phone through the same native channel as a real tap
+  /// (`PhoneActionExecutor.kt`), so a test run reports what really happened.
   Future<ActionExecutionResult> _executePhoneAction(ActionItem action) async {
-    // Phone actions are handled by the phone_action_service
-    // For now, return success as placeholder
-    // TODO: Implement actual phone action execution via platform channels
-    return ActionExecutionResult(
-      action: action,
-      success: true,
-      message: 'Phone action: ${action.actionType}',
-    );
+    try {
+      final result = await _phoneChannel.invokeMethod<Map>('executeAction', {
+        'actionType': action.actionType,
+        'params': action.params,
+      });
+      return ActionExecutionResult(
+        action: action,
+        success: result?['success'] == true,
+        message: result?['message'] as String?,
+      );
+    } on MissingPluginException {
+      return ActionExecutionResult(
+          action: action, success: false, message: 'Phone actions need Android');
+    } catch (e) {
+      return ActionExecutionResult(
+          action: action, success: false, message: '$e');
+    }
   }
+
+  static const _phoneChannel = MethodChannel('com.nfccontrol/phone_actions');
 
   Future<void> _logScan(String tagUid, String automationName,
       String? branchLabel, bool success, String? error) async {

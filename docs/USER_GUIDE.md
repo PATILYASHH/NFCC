@@ -34,7 +34,19 @@ On the PC side, run `NFCC-PC health` any time to verify the service is actually 
 
 ## Smart NFC tab
 
-Three entry points.
+The home screen shows today's taps at a glance, then the entry points.
+
+### CONECTR logs (XPENC and FITNS)
+Tags that log into ExoSynk's offline apps through [CONECTR](https://github.com/PATILYASHH/CONECTR):
+- **Money in XPENC** — an expense or income: amount, account, category, payee, note.
+- **Food in FITNS** — name, calories, protein / carbs / fat, serving, meal (or by the time of the tap).
+- **Water in FITNS** — ml per tap.
+
+Any mix of the three, so a "Chai" tag can log ₹15 *and* 100 kcal. Start from a template (Chai, Coffee, Water, Bottle, Lunch thali, Protein shake, Banana, Bus ticket, Fuel), adjust, **Save**, then **Write tag**: one tap writes and pairs it.
+
+Each tap sends one suggestion per part to CONECTR; XPENC or FITNS adds it when you tap **Accept** there (or on CONECTR's notification). The **double-tap guard** (default 30 s) makes a tag brushed twice log once. **Send now** fires a log without a tag, to test the setup.
+
+Needs: CONECTR with NFCC support, signed in; *Share with AI apps* on in XPENC (and *Suggest entries*) and/or FITNS. The status card at the top of the screen says what's missing.
 
 ### Routines
 IF/ELSE automations. Example:
@@ -51,7 +63,7 @@ IF/ELSE automations. Example:
 - **Counter** — water, coffee, calories, pushups. Each tap adds `per_tap_amount`. Optional daily goal shows a progress ring.
 - **IN / OUT toggle** — home, office, gym session. State flips on each tap. If no previous log, defaults to IN.
 
-One tag can be paired with many trackers. Tap it once → every paired counter increments AND every paired toggle flips.
+One tag can be paired with many trackers. Tap it once → every paired counter increments AND every paired toggle flips. The same tag can also carry TODOs, CONECTR logs and a routine.
 
 ### TODOs
 - Daily (with optional reminder time) or one-off.

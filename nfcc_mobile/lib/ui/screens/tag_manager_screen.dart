@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../services/database_service.dart';
 import '../../models/nfc_tag.dart';
 import '../theme/app_theme.dart';
+import 'scan_history_screen.dart';
 
 class TagManagerScreen extends StatefulWidget {
   const TagManagerScreen({super.key});
@@ -135,12 +136,11 @@ class _TagManagerScreenState extends State<TagManagerScreen> {
 
   void _navigateToScanHistory(NfcTag tag) {
     hapticLight();
-    // Navigate to scan history filtered for this tag.
-    // When ScanHistoryScreen exists, replace with direct import.
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => _TagScanHistoryPlaceholder(tag: tag),
+        builder: (_) => ScanHistoryScreen(
+            tagUid: tag.uid, title: tag.nickname ?? tag.uid),
       ),
     );
   }
@@ -402,113 +402,6 @@ class _TagManagerScreenState extends State<TagManagerScreen> {
           fontSize: 11,
           fontWeight: FontWeight.w500,
         ),
-      ),
-    );
-  }
-}
-
-/// Temporary placeholder for scan history until the dedicated screen is created.
-/// Replace this with the real ScanHistoryScreen import when available.
-class _TagScanHistoryPlaceholder extends StatelessWidget {
-  final NfcTag tag;
-
-  const _TagScanHistoryPlaceholder({required this.tag});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          tag.nickname ?? tag.uid,
-          style: const TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        centerTitle: false,
-      ),
-      body: FutureBuilder<List>(
-        future: context.read<DatabaseService>().getScansForTag(tag.uid),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(color: AppColors.nfcGlow),
-            );
-          }
-
-          final scans = snapshot.data ?? [];
-          if (scans.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.history_rounded,
-                    size: 48,
-                    color: AppColors.textTertiary.withValues(alpha: 0.4),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'No scan history',
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: scans.length,
-            itemBuilder: (_, i) {
-              final scan = scans[i];
-              return Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceElevated,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.border, width: 0.5),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: AppColors.nfcGlow,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        scan.toString(),
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          );
-        },
       ),
     );
   }

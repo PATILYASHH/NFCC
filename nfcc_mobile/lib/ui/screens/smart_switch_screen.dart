@@ -254,7 +254,7 @@ class _SmartSwitchScreenState extends State<SmartSwitchScreen>
   }
 
   Widget _hero() {
-    return Consumer<PcConnectionService>(builder: (_, pc, __) {
+    return Consumer<PcConnectionService>(builder: (_, pc, _) {
       final connected = pc.isConnected;
       return Container(
         padding: const EdgeInsets.all(18),

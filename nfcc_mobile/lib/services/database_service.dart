@@ -10,6 +10,7 @@ import '../models/tracker.dart';
 import '../models/tracker_log.dart';
 import '../models/todo.dart';
 import '../models/todo_completion.dart';
+import '../models/conectr_log.dart';
 import 'phone_clipboard_service.dart';
 
 class DatabaseService {
@@ -28,7 +29,7 @@ class DatabaseService {
     final path = join(await getDatabasesPath(), 'nfcc.db');
     return openDatabase(
       path,
-      version: 3,
+      version: 4,
       onConfigure: (db) async {
         // sqflite defaults to FK off — turn it on so ON DELETE CASCADE works.
         await db.execute('PRAGMA foreign_keys = ON');
@@ -37,12 +38,40 @@ class DatabaseService {
         await _onCreate(db, v);
         await _createTrackerTodoTables(db);
         await _addTodoReminderTime(db);
+        await _createConectrLogTables(db);
       },
       onUpgrade: (db, oldV, newV) async {
         if (oldV < 2) await _createTrackerTodoTables(db);
         if (oldV < 3) await _addTodoReminderTime(db);
+        if (oldV < 4) await _createConectrLogTables(db);
       },
     );
+  }
+
+  /// CONECTR logs (v4): tags that log into XPENC / FITNS through CONECTR.
+  Future<void> _createConectrLogTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS conectr_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        emoji TEXT NOT NULL,
+        color_value INTEGER NOT NULL,
+        config_json TEXT NOT NULL,
+        cooldown_sec INTEGER NOT NULL DEFAULT 30,
+        enabled INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        last_fired_at TEXT
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS conectr_log_tags (
+        log_id INTEGER NOT NULL,
+        tag_uid TEXT NOT NULL,
+        PRIMARY KEY (log_id, tag_uid),
+        FOREIGN KEY (log_id) REFERENCES conectr_logs(id) ON DELETE CASCADE
+      )
+    ''');
   }
 
   Future<void> _addTodoReminderTime(Database db) async {
@@ -363,6 +392,22 @@ class DatabaseService {
     await db.insert('tag_scan_logs', log.toMap());
   }
 
+  /// Tag taps since local midnight, and how many of them worked.
+  Future<({int taps, int ok})> todayScanCounts() async {
+    final db = await database;
+    final now = DateTime.now();
+    final midnight = DateTime(now.year, now.month, now.day).toIso8601String();
+    final rows = await db.rawQuery(
+        'SELECT COUNT(*) AS taps, COALESCE(SUM(success), 0) AS ok '
+        'FROM tag_scan_logs WHERE scanned_at >= ?',
+        [midnight]);
+    final r = rows.first;
+    return (
+      taps: (r['taps'] as num?)?.toInt() ?? 0,
+      ok: (r['ok'] as num?)?.toInt() ?? 0,
+    );
+  }
+
   Future<List<TagScanLog>> getRecentScans({int limit = 20}) async {
     final db = await database;
     final rows = await db.query('tag_scan_logs',
@@ -469,6 +514,92 @@ class DatabaseService {
   Future<void> deleteTracker(int id) async {
     final db = await database;
     await db.delete('trackers', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // ── CONECTR logs ─────────────────────────────────────────────────────────
+
+  Future<List<String>> _tagsForConectrLog(DatabaseExecutor db, int id) async {
+    final rows = await db
+        .query('conectr_log_tags', where: 'log_id = ?', whereArgs: [id]);
+    return rows.map((r) => r['tag_uid'] as String).toList();
+  }
+
+  Future<List<ConectrLog>> getAllConectrLogs() async {
+    final db = await database;
+    final rows = await db.query('conectr_logs', orderBy: 'updated_at DESC');
+    return [
+      for (final r in rows)
+        ConectrLog.fromMap(r,
+            tagUids: await _tagsForConectrLog(db, r['id'] as int)),
+    ];
+  }
+
+  Future<ConectrLog?> getConectrLogById(int id) async {
+    final db = await database;
+    final rows =
+        await db.query('conectr_logs', where: 'id = ?', whereArgs: [id]);
+    if (rows.isEmpty) return null;
+    return ConectrLog.fromMap(rows.first,
+        tagUids: await _tagsForConectrLog(db, id));
+  }
+
+  Future<List<ConectrLog>> getConectrLogsForTagUid(String uid) async {
+    final db = await database;
+    final rows = await db.rawQuery('''
+      SELECT l.* FROM conectr_logs l
+      INNER JOIN conectr_log_tags t ON t.log_id = l.id
+      WHERE t.tag_uid = ?
+    ''', [uid]);
+    return [
+      for (final r in rows)
+        ConectrLog.fromMap(r,
+            tagUids: await _tagsForConectrLog(db, r['id'] as int)),
+    ];
+  }
+
+  Future<int> insertConectrLog(ConectrLog log) async {
+    final db = await database;
+    return db.transaction((txn) async {
+      final id = await txn.insert('conectr_logs', log.toMap()..remove('id'));
+      for (final uid in log.tagUids.toSet()) {
+        await txn.insert('conectr_log_tags', {'log_id': id, 'tag_uid': uid},
+            conflictAlgorithm: ConflictAlgorithm.ignore);
+      }
+      return id;
+    });
+  }
+
+  Future<void> updateConectrLog(ConectrLog log) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.update('conectr_logs', log.toMap(),
+          where: 'id = ?', whereArgs: [log.id]);
+      await txn.delete('conectr_log_tags',
+          where: 'log_id = ?', whereArgs: [log.id]);
+      for (final uid in log.tagUids.toSet()) {
+        await txn.insert(
+            'conectr_log_tags', {'log_id': log.id, 'tag_uid': uid},
+            conflictAlgorithm: ConflictAlgorithm.ignore);
+      }
+    });
+  }
+
+  /// Binds [uid] to log [id] (a tag written as `NFCC_L:<id>`). Idempotent.
+  Future<void> addTagToConectrLog(int id, String uid) async {
+    final db = await database;
+    await db.insert('conectr_log_tags', {'log_id': id, 'tag_uid': uid},
+        conflictAlgorithm: ConflictAlgorithm.ignore);
+  }
+
+  Future<void> markConectrLogFired(int id, DateTime at) async {
+    final db = await database;
+    await db.update('conectr_logs', {'last_fired_at': at.toIso8601String()},
+        where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> deleteConectrLog(int id) async {
+    final db = await database;
+    await db.delete('conectr_logs', where: 'id = ?', whereArgs: [id]);
   }
 
   // ── Tracker Logs ─────────────────────────────────────────────────────────

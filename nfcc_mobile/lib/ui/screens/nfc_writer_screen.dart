@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -189,7 +188,7 @@ class _NfcWriterScreenState extends State<NfcWriterScreen> {
   // ── UPI Records ────────────────────────────────────────────────────────
 
   /// Build NDEF records for UPI payment.
-  /// Uses our custom MIME type with payload: UPI:<package>:<upi_uri>
+  /// Uses our custom MIME type with payload: `UPI:<package>:<upi_uri>`
   /// Native handler detects UPI: prefix and launches ACTION_VIEW intent
   /// with the URI + package — directly opens the payment page.
   List<NdefRecord> _upiRecords({
@@ -330,7 +329,7 @@ class _NfcWriterScreenState extends State<NfcWriterScreen> {
       backgroundColor: Colors.transparent,
       builder: (ctx) => _LocationModeSheet(),
     );
-    if (mode == null) return;
+    if (mode == null || !mounted) return;
 
     LatLng? picked;
     if (mode == 'map') {
@@ -823,7 +822,7 @@ class _Pulse extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: controller,
-      builder: (_, __) {
+      builder: (_, _) {
         final v = (controller.value + delay) % 1.0;
         final size = 80.0 + (60.0 * v);
         final opacity = (1.0 - v).clamp(0.0, 1.0) * 0.6;
@@ -1222,7 +1221,7 @@ class _UpiPaymentSheetState extends State<_UpiPaymentSheet> {
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         itemCount: _upiApps.length,
-                        separatorBuilder: (_, __) => const SizedBox(width: 10),
+                        separatorBuilder: (_, _) => const SizedBox(width: 10),
                         itemBuilder: (ctx, i) {
                           final app = _upiApps[i];
                           final selected = app.id == _selectedAppId;
