@@ -1,4 +1,5 @@
 import 'condition_branch.dart';
+import 'action_item.dart';
 
 class Automation {
   final int? id;
@@ -58,4 +59,23 @@ class Automation {
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
       );
+}
+
+/// Tag actions (1.7+): a tag runs one list of actions on every tap.
+/// Routines made before 1.7 may still hold IF / ELSE IF time and day
+/// branches; they keep working as stored until they're edited.
+extension TagActionView on Automation {
+  /// True for an old routine with schedule branches.
+  bool get hasSchedule =>
+      branches.length > 1 ||
+      branches.any((b) => b.type != ConditionType.always);
+
+  /// The actions a tap runs: the only branch's, or for an old routine the
+  /// first branch that has any.
+  List<ActionItem> get tapActions {
+    for (final b in branches) {
+      if (b.actions.isNotEmpty) return b.actions;
+    }
+    return const [];
+  }
 }

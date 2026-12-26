@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import '../../models/condition_branch.dart';
 import '../theme/app_theme.dart';
 
-/// Full-page condition picker - Samsung style categorized list
+/// "Only if" picker for one action: runs it only on a Bluetooth device or
+/// Wi-Fi network. Time and day schedules live in PLANR now.
 class ConditionPickerScreen extends StatelessWidget {
   const ConditionPickerScreen({super.key});
 
@@ -17,32 +18,12 @@ class ConditionPickerScreen extends StatelessWidget {
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text('Add condition',
+        title: const Text('Only if…',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          // ── Time & Schedule ──
-          _sectionLabel('Time & Schedule'),
-          const SizedBox(height: 8),
-          _ConditionItem(
-            icon: Icons.schedule_rounded,
-            color: AppColors.accentBlue,
-            title: 'Time range',
-            subtitle: 'Between specific hours',
-            onTap: (ctx) => _pickTimeRange(ctx),
-          ),
-          _ConditionItem(
-            icon: Icons.calendar_today_rounded,
-            color: AppColors.accentPurple,
-            title: 'Day of week',
-            subtitle: 'On specific days',
-            onTap: (ctx) => _pickDays(ctx),
-          ),
-
-          const SizedBox(height: 20),
-
           // ── Connections ──
           _sectionLabel('Connections'),
           const SizedBox(height: 8),
@@ -76,84 +57,6 @@ class ConditionPickerScreen extends StatelessWidget {
               letterSpacing: 0.5)),
     );
   }
-
-  // ── Time Range Picker ───────────────────────────────────────────────
-
-  Future<void> _pickTimeRange(BuildContext context) async {
-    final start = await showTimePicker(
-      context: context,
-      initialTime: const TimeOfDay(hour: 9, minute: 0),
-      helpText: 'START TIME',
-    );
-    if (start == null || !context.mounted) return;
-
-    final end = await showTimePicker(
-      context: context,
-      initialTime: const TimeOfDay(hour: 17, minute: 0),
-      helpText: 'END TIME',
-    );
-    if (end == null || !context.mounted) return;
-
-    Navigator.pop(context, SubCondition(
-      type: 'time',
-      params: {
-        'startHour': start.hour, 'startMinute': start.minute,
-        'endHour': end.hour, 'endMinute': end.minute,
-      },
-    ));
-  }
-
-  // ── Day Picker ──────────────────────────────────────────────────────
-
-  Future<void> _pickDays(BuildContext context) async {
-    final selected = <int>{};
-    const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-    final result = await showDialog<List<int>>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSt) => AlertDialog(
-          backgroundColor: AppColors.surfaceHigh,
-          title: const Text('Select days'),
-          content: Wrap(
-            spacing: 8, runSpacing: 8,
-            children: List.generate(7, (i) {
-              final day = i + 1;
-              final on = selected.contains(day);
-              return GestureDetector(
-                onTap: () => setSt(() => on ? selected.remove(day) : selected.add(day)),
-                child: Container(
-                  width: 56, height: 40,
-                  decoration: BoxDecoration(
-                    color: on ? AppColors.accentPurple : AppColors.surfaceElevated,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(dayNames[i],
-                      style: TextStyle(
-                          color: on ? Colors.white : AppColors.textSecondary,
-                          fontSize: 13, fontWeight: FontWeight.w500)),
-                ),
-              );
-            }),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel', style: TextStyle(color: AppColors.textSecondary))),
-            TextButton(
-                onPressed: () => Navigator.pop(ctx, selected.toList()..sort()),
-                child: const Text('Done', style: TextStyle(color: AppColors.accentPurple))),
-          ],
-        ),
-      ),
-    );
-
-    if (result != null && result.isNotEmpty && context.mounted) {
-      Navigator.pop(context, SubCondition(type: 'day', params: {'days': result}));
-    }
-  }
-
-  // ── Bluetooth Picker ────────────────────────────────────────────────
 
   Future<void> _pickBluetooth(BuildContext context) async {
     final controller = TextEditingController();

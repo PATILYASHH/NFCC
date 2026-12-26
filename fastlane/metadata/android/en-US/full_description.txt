@@ -1,4 +1,4 @@
-NFCC turns a cheap NFC sticker into a universal remote for your phone — and, optionally, your computer. One tap can toggle phone state, launch apps, log a glass of water, clock in at work, or tick off a daily TODO. The same tag can do all of that at once.
+NFCC turns a cheap NFC sticker into a universal remote for your phone — and, optionally, your computer. One tap can toggle phone state, launch apps on your PC, or log a chai in your money and fitness apps. NFCC is also a full NFC tool: read, copy, write, erase and lock tags.
 
 Everything runs locally. No cloud account, no subscription, no tracking. Your data stays on your device in a local SQLite database.
 
@@ -6,13 +6,11 @@ FEATURES
 
 • CONECTR logs — tap a sticker to log an expense in XPENC, or food or water in FITNS (ExoSynk Labs' offline money and fitness apps), through CONECTR. One tag can log ₹15 and 100 kcal at once; each entry waits for your Accept in the app. Templates and a double-tap guard included.
 
-• Routines — IF/ELSE automations that evaluate time, weekday, Wi-Fi SSID, and Bluetooth state. 28 phone actions built in.
+• NFC toolkit — read everything on a tag (chip, memory, lock state, every record), copy one tag onto another, erase, lock read-only, and keep saved tags with several records to write again.
 
-• Tracking — counters (water, coffee, calories, reps) and state-aware IN/OUT toggles (home, office, gym). Each tap increments a counter or flips a state. Daily goals and progress rings included.
+• Tag actions — a tag runs a list of phone and PC actions on every tap. 28 phone actions built in, each with an optional "only if" on Wi-Fi or Bluetooth.
 
-• TODOs — daily tasks with streak tracking (🔥 don't break the chain) or one-off tasks. Optional reminder time per task.
-
-• One tag, many jobs — a single tag can fire a routine, log multiple trackers, and complete several TODOs in a single tap.
+• One tag, many jobs — a single tag can run its tag action and several CONECTR logs in one tap.
 
 • NFC Writer — write URLs, Wi-Fi credentials, phone numbers, SMS, email, location (pick on map), app launchers and UPI payment links to your tags.
 
@@ -25,8 +23,8 @@ Pair with the free NFC Control companion app for Windows (source: https://github
 PERMISSIONS
 
 • NFC — read and write NFC tags.
-• Location (coarse) — Android requires this to read the Wi-Fi SSID for automation conditions. The app does not send location anywhere.
-• Bluetooth — detect paired Bluetooth devices for automation conditions.
+• Location (coarse) — Android requires this to read the Wi-Fi name for "only if" actions. The app does not send location anywhere.
+• Bluetooth — detect paired Bluetooth devices for "only if" actions.
 • Camera — scan the pairing QR code for the PC companion.
 • Internet — local Wi-Fi only (WebSocket to the paired PC).
 • Query all packages — list installed apps for the "Launch app" action.

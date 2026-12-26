@@ -5,8 +5,6 @@ import '../models/automation.dart';
 import '../models/condition_branch.dart';
 import '../models/nfc_tag.dart';
 import '../models/tag_scan_log.dart';
-import '../models/todo.dart';
-import '../models/tracker_log.dart';
 import 'conectr_service.dart';
 import 'database_service.dart';
 import 'nfc_intent_service.dart';
@@ -40,31 +38,20 @@ class SilentExecutor {
       await _db.incrementTagScan(uid);
     }
 
-    // ── Resolve tracker/todo bindings written as NDEF (cross-install) ──
-    // Writing a tag from the Tracker/TODO screens stores NFCC_T:<id> or
-    // NFCC_D:<id> as NDEF. On first tap after a fresh install we use that
-    // to auto-add the tag UID to the entity's tag list, so subsequent
-    // UID-based dispatch picks it up.
+    // ── Resolve CONECTR log bindings written as NDEF (cross-install) ──
+    // A tag written as NFCC_L:<id> binds its UID to that log on first tap,
+    // so a fresh install picks it up. Old NFCC_T / NFCC_D tags (trackers
+    // and TODOs, now in PLANR) are ignored.
     if (ndefText != null) {
-      if (ndefText.startsWith('NFCC_T:')) {
-        final id = int.tryParse(ndefText.substring(7));
-        if (id != null) await _ensureTrackerTag(id, uid);
-      } else if (ndefText.startsWith('NFCC_D:')) {
-        final id = int.tryParse(ndefText.substring(7));
-        if (id != null) await _ensureTodoTag(id, uid);
-      } else if (ndefText.startsWith('NFCC_L:')) {
+      if (ndefText.startsWith('NFCC_L:')) {
         final id = int.tryParse(ndefText.substring(7));
         if (id != null) await _ensureConectrLogTag(id, uid);
       }
     }
 
-    // ── Dispatch trackers + todos + CONECTR logs bound to this tag ──
-    final trackerSummary = await _dispatchTrackers(uid);
-    final todoSummary = await _dispatchTodos(uid);
+    // ── Dispatch CONECTR logs bound to this tag ──
     final conectr = await dispatchConectrLogs(uid);
-    final extraFired = trackerSummary.isNotEmpty ||
-        todoSummary.isNotEmpty ||
-        conectr.summaries.isNotEmpty;
+    final extraFired = conectr.summaries.isNotEmpty;
 
     // Find automation from NDEF data (NFCC:<id>)
     Automation? automation;
@@ -80,14 +67,13 @@ class SilentExecutor {
 
     if (automation == null || !automation.isEnabled) {
       if (extraFired) {
-        debugPrint('NFCC: No automation but fired tracker/todo/log bindings');
+        debugPrint('NFCC: No tag action but sent CONECTR logs');
         await _vibrate(success: conectr.failures == 0);
         await _logScan(
             uid,
             tag.nickname,
             null,
-            [...trackerSummary, ...todoSummary, ...conectr.summaries]
-                .join(' · '),
+            conectr.summaries.join(' · '),
             conectr.failures == 0,
             conectr.firstError);
         await NfcIntentService().retreatIfColdStartDispatch();
@@ -111,7 +97,7 @@ class SilentExecutor {
 
     if (matched == null) {
       debugPrint('NFCC: No condition matched');
-      // Trackers, TODOs and logs on this tag still ran.
+      // CONECTR logs on this tag still ran.
       await _vibrate(success: extraFired && conectr.failures == 0);
       await _logScan(uid, tag.nickname, automation.name, null, false, 'No match');
       await NfcIntentService().retreatIfColdStartDispatch();
@@ -248,62 +234,6 @@ class SilentExecutor {
     ));
   }
 
-  /// Fires every tracker paired with this tag UID.
-  /// Counter → append per_tap_amount. Toggle → flip state based on last log.
-  /// Returns human-readable summary strings.
-  Future<List<String>> _dispatchTrackers(String uid) async {
-    final summaries = <String>[];
-    try {
-      final trackers = await _db.getTrackersForTagUid(uid);
-      for (final t in trackers) {
-        if (t.id == null) continue;
-        if (t.isCounter) {
-          await _db.insertTrackerLog(TrackerLog(
-            trackerId: t.id!,
-            tagUid: uid,
-            value: t.perTapAmount,
-            ts: DateTime.now(),
-          ));
-          final total = await _db.getTodayTotal(t.id!);
-          final unit = t.unit == null || t.unit!.isEmpty ? '' : ' ${t.unit}';
-          summaries.add(
-              '${t.name} +${_fmt(t.perTapAmount)}$unit (total ${_fmt(total)}$unit)');
-        } else {
-          // Toggle: flip based on last state.
-          final last = await _db.getLastLogForTracker(t.id!);
-          final nextState = (last == null || last.state == 'out') ? 'in' : 'out';
-          await _db.insertTrackerLog(TrackerLog(
-            trackerId: t.id!,
-            tagUid: uid,
-            value: nextState == 'in' ? 1 : 0,
-            state: nextState,
-            ts: DateTime.now(),
-          ));
-          summaries.add('${t.name} → ${nextState.toUpperCase()}');
-        }
-      }
-    } catch (e) {
-      debugPrint('NFCC: Tracker dispatch error: $e');
-    }
-    return summaries;
-  }
-
-  /// Toggles today's completion for every TODO paired with this tag.
-  Future<List<String>> _dispatchTodos(String uid) async {
-    final summaries = <String>[];
-    try {
-      final todos = await _db.getTodosForTagUid(uid);
-      for (final t in todos) {
-        if (t.id == null) continue;
-        final done = await _db.toggleTodoCompletionToday(t.id!, tagUid: uid);
-        summaries.add('${t.name} ${done ? "✓ done" : "↺ undone"}');
-      }
-    } catch (e) {
-      debugPrint('NFCC: Todo dispatch error: $e');
-    }
-    return summaries;
-  }
-
   /// Sends every CONECTR log bound to this tag to CONECTR, which brings it
   /// to XPENC / FITNS to accept. A log tapped again within its cooldown is
   /// skipped, so a tag brushed twice logs once.
@@ -354,80 +284,6 @@ class SilentExecutor {
       debugPrint('NFCC: _ensureConectrLogTag error: $e');
     }
   }
-
-  String _fmt(double v) =>
-      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
-
-  /// When a tag was written with `NFCC_T:<id>` but its UID isn't yet in the
-  /// tracker's binding list, add it. Idempotent.
-  Future<void> _ensureTrackerTag(int trackerId, String uid) async {
-    try {
-      final t = await _db.getTrackerById(trackerId);
-      if (t == null || t.tagUids.contains(uid)) return;
-      await _db.updateTracker(t.copyWith(
-        tagUids: [...t.tagUids, uid],
-        updatedAt: DateTime.now(),
-      ));
-      debugPrint('NFCC: Auto-bound tag $uid to tracker ${t.name}');
-    } catch (e) {
-      debugPrint('NFCC: _ensureTrackerTag error: $e');
-    }
-  }
-
-  Future<void> _ensureTodoTag(int todoId, String uid) async {
-    try {
-      final t = await _db.getTodoById(todoId);
-      if (t == null || t.tagUids.contains(uid)) return;
-      await _db.updateTodo(t.copyWith(
-        tagUids: [...t.tagUids, uid],
-        updatedAt: DateTime.now(),
-      ));
-      debugPrint('NFCC: Auto-bound tag $uid to todo ${t.name}');
-    } catch (e) {
-      debugPrint('NFCC: _ensureTodoTag error: $e');
-    }
-  }
-
-  /// Foreground tap: dispatches trackers silently and returns paired TODOs
-  /// (without auto-completing them) so the UI can show a picker sheet.
-  /// Also logs the scan.
-  Future<ForegroundTapResult> foregroundTap(String uid) async {
-    var tag = await _db.getTagByUid(uid);
-    if (tag == null) {
-      tag = NfcTag(
-          uid: uid, firstScanned: DateTime.now(), lastScanned: DateTime.now());
-      await _db.insertTag(tag);
-    } else {
-      await _db.incrementTagScan(uid);
-    }
-    final trackerSummary = await _dispatchTrackers(uid);
-    final conectr = await dispatchConectrLogs(uid);
-    final todos = await _db.getTodosForTagUid(uid);
-    final summary = [...trackerSummary, ...conectr.summaries];
-    await _logScan(
-        uid,
-        tag.nickname,
-        null,
-        summary.isEmpty ? null : summary.join(' · '),
-        conectr.failures == 0,
-        conectr.firstError);
-    return ForegroundTapResult(
-      tagLabel: tag.nickname ?? uid,
-      trackerSummary: summary.join(' · '),
-      todos: todos,
-    );
-  }
-}
-
-class ForegroundTapResult {
-  final String tagLabel;
-  final String trackerSummary;
-  final List<Todo> todos;
-  ForegroundTapResult({
-    required this.tagLabel,
-    required this.trackerSummary,
-    required this.todos,
-  });
 }
 
 /// What a tap's CONECTR logs did.

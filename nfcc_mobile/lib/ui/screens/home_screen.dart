@@ -5,17 +5,15 @@ import '../../services/pc_connection_service.dart';
 import '../../services/silent_executor.dart';
 import '../theme/app_theme.dart';
 import '../widgets/tag_picker_sheet.dart';
-import '../widgets/todo_tap_sheet.dart';
 import '../../models/action_item.dart';
 import '../../models/automation.dart';
 import '../../models/condition_branch.dart';
 import 'conectr_logs_screen.dart';
 import 'nfc_writer_screen.dart';
-import 'routines_screen.dart';
 import 'settings_screen.dart';
 import 'smart_switch_screen.dart';
-import 'todos_screen.dart';
-import 'trackers_screen.dart';
+import 'tag_actions_screen.dart';
+import 'tag_toolkit_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -30,10 +28,9 @@ class _HomeScreenState extends State<HomeScreen>
 
   int _routineCount = 0;
   int _smartSwitchTagCount = 0;
-  int _trackerCount = 0;
-  int _todoCount = 0;
-  int _todosDoneToday = 0;
   int _logCount = 0;
+  int _logsSentToday = 0;
+  int _savedTagCount = 0;
   int _tapsToday = 0;
   int _tapsOkToday = 0;
   bool _loading = true;
@@ -55,10 +52,10 @@ class _HomeScreenState extends State<HomeScreen>
     try {
       final db = context.read<DatabaseService>();
       final routines = await db.getAllAutomations();
-      final trackers = await db.getAllTrackers();
-      final todos = await db.getAllTodos();
       final logs = await db.getAllConectrLogs();
       final today = await db.todayScanCounts();
+      final sent = await db.todayConectrSends();
+      final saved = await db.getSavedTags();
       if (!mounted) return;
       setState(() {
         _logCount = logs.length;
@@ -66,9 +63,8 @@ class _HomeScreenState extends State<HomeScreen>
         _tapsOkToday = today.ok;
         _routineCount = routines.length;
         _smartSwitchTagCount = routines.where(_isSmartSwitchOnly).length;
-        _trackerCount = trackers.length;
-        _todoCount = todos.length;
-        _todosDoneToday = todos.where((t) => t.doneToday).length;
+        _logsSentToday = sent;
+        _savedTagCount = saved.length;
         _loading = false;
       });
     } catch (_) {
@@ -77,7 +73,7 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   /// Mirror of SmartSwitchScreen's classifier — keep in sync.
-  /// Used to split the home counts so the Routines card doesn't
+  /// Used to split the home counts so the Tag actions card doesn't
   /// double-count Smart Switch tags.
   static bool _isSmartSwitchOnly(Automation a) {
     if (a.tagUid == null) return false;
@@ -96,43 +92,38 @@ class _HomeScreenState extends State<HomeScreen>
     _loadCounts();
   }
 
+  /// Runs a tag exactly as a real tap would: its tag action and its
+  /// CONECTR logs. Handy for testing without the sticker in hand.
   Future<void> _simulateTap() async {
     hapticMedium();
     final executor = context.read<SilentExecutor>();
+    final db = context.read<DatabaseService>();
     final uids = await TagPickerSheet.show(context,
-        multiSelect: false, title: 'Simulate a tap on…');
+        multiSelect: false, title: 'Test a tap on…');
     if (uids == null || uids.isEmpty) return;
     final uid = uids.first;
-
-    final result = await executor.foregroundTap(uid);
-
+    await executor.onTagDetected(uid, null);
+    final scans = await db.getScansForTag(uid);
     if (!mounted) return;
-
-    if (result.todos.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(
-          result.trackerSummary.isEmpty
-              ? 'No trackers or TODOs paired to this tag'
-              : result.trackerSummary,
-        ),
-        backgroundColor: result.trackerSummary.isEmpty
-            ? AppColors.surfaceHigh
-            : AppColors.success.withValues(alpha: 0.25),
-        behavior: SnackBarBehavior.floating,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        margin: const EdgeInsets.all(16),
-      ));
-      _loadCounts();
-      return;
-    }
-
-    await TodoTapSheet.show(
-      context,
-      todos: result.todos,
-      tagLabel: result.tagLabel,
-      trackerSummary: result.trackerSummary,
-    );
+    final last = scans.isEmpty ? null : scans.first;
+    final ok = last?.success ?? false;
+    final what = [
+      if (last?.automationName != null) last!.automationName!,
+      if (last?.branchMatched != null) last!.branchMatched!,
+    ].join(' · ');
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(ok
+          ? (what.isEmpty ? 'Tap ran' : what)
+          : (last?.errorMessage == 'No automation'
+              ? 'Nothing is set up on this tag yet'
+              : 'Didn\'t work: ${last?.errorMessage ?? 'unknown error'}')),
+      backgroundColor: ok
+          ? AppColors.success.withValues(alpha: 0.25)
+          : AppColors.surfaceHigh,
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      margin: const EdgeInsets.all(16),
+    ));
     _loadCounts();
   }
 
@@ -301,7 +292,28 @@ class _HomeScreenState extends State<HomeScreen>
         children: [
           _buildTodayStrip(),
           const SizedBox(height: 14),
+          _buildCategoryCard(
+            icon: Icons.document_scanner_rounded,
+            gradient: const [Color(0xFF00B0FF), Color(0xFF8B5CF6)],
+            title: 'NFC toolkit',
+            subtitle: 'Read, copy, erase and lock tags, keep saved tags',
+            count: _savedTagCount,
+            countLabel: 'saved',
+            onTap: () => _openAndReload(const TagToolkitScreen()),
+          ),
+          const SizedBox(height: 12),
           _buildConectrHero(),
+          const SizedBox(height: 12),
+          _buildCategoryCard(
+            icon: Icons.bolt_rounded,
+            gradient: const [Color(0xFF3B82F6), Color(0xFF00B0FF)],
+            title: 'Tag actions',
+            subtitle: 'Tap a tag to run phone and PC actions',
+            count: _routineCount - _smartSwitchTagCount,
+            countLabel:
+                (_routineCount - _smartSwitchTagCount) == 1 ? 'tag' : 'tags',
+            onTap: () => _openAndReload(const TagActionsScreen()),
+          ),
           const SizedBox(height: 12),
           _buildCategoryCard(
             icon: Icons.swap_horiz_rounded,
@@ -312,40 +324,6 @@ class _HomeScreenState extends State<HomeScreen>
             countLabel: _smartSwitchTagCount == 1 ? 'tag' : 'tags',
             onTap: () => _openAndReload(const SmartSwitchScreen()),
           ),
-          const SizedBox(height: 12),
-          _buildCategoryCard(
-            icon: Icons.auto_awesome_rounded,
-            gradient: const [Color(0xFF3B82F6), Color(0xFF00B0FF)],
-            title: 'Routines',
-            subtitle: 'Time / WiFi / BT based automations',
-            count: _routineCount - _smartSwitchTagCount,
-            countLabel:
-                (_routineCount - _smartSwitchTagCount) == 1 ? 'automation' : 'automations',
-            onTap: () => _openAndReload(const RoutinesScreen()),
-          ),
-          const SizedBox(height: 12),
-          _buildCategoryCard(
-            icon: Icons.timeline_rounded,
-            gradient: const [Color(0xFF22D3EE), Color(0xFF3B82F6)],
-            title: 'Tracking',
-            subtitle: 'Water, coffee, IN / OUT — tap to log',
-            count: _trackerCount,
-            countLabel: _trackerCount == 1 ? 'tracker' : 'trackers',
-            onTap: () => _openAndReload(const TrackersScreen()),
-          ),
-          const SizedBox(height: 12),
-          _buildCategoryCard(
-            icon: Icons.checklist_rounded,
-            gradient: const [Color(0xFF8B5CF6), Color(0xFFEC4899)],
-            title: 'TODOs',
-            subtitle: 'Daily tasks & streaks, tap to complete',
-            count: _todoCount,
-            countLabel: _todoCount == 1 ? 'task' : 'tasks',
-            extra: _todoCount > 0
-                ? '$_todosDoneToday / $_todoCount done today'
-                : null,
-            onTap: () => _openAndReload(const TodosScreen()),
-          ),
           const SizedBox(height: 18),
           _buildSimulateTapButton(),
           const SizedBox(height: 18),
@@ -355,7 +333,7 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  /// Today at a glance: taps, TODOs done, logs set up.
+  /// Today at a glance: taps, how many worked, logs sent.
   Widget _buildTodayStrip() {
     Widget stat(String value, String label, Color color) => Expanded(
           child: Column(
@@ -390,8 +368,8 @@ class _HomeScreenState extends State<HomeScreen>
               _tapsOkToday == _tapsToday
                   ? AppColors.success
                   : AppColors.warning),
-          stat(_todoCount == 0 ? '—' : '$_todosDoneToday/$_todoCount',
-              'TODOs done', AppColors.accentPurple),
+          stat(_logCount == 0 ? '—' : '$_logsSentToday',
+              'logs sent', AppColors.accentGreen),
         ],
       ),
     );
@@ -628,13 +606,13 @@ class _HomeScreenState extends State<HomeScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Simulate NFC tap',
+                    Text('Test a tag',
                         style: TextStyle(
                             color: AppColors.textPrimary,
                             fontSize: 14,
                             fontWeight: FontWeight.w700)),
                     SizedBox(height: 2),
-                    Text('Fire trackers and logs, pick TODOs, for a tag',
+                    Text('Run a saved tag without the sticker',
                         style: TextStyle(
                             color: AppColors.textTertiary, fontSize: 11.5)),
                   ],
@@ -664,8 +642,8 @@ class _HomeScreenState extends State<HomeScreen>
           const SizedBox(width: 8),
           const Expanded(
             child: Text(
-              'One tag can belong to several trackers, TODOs and CONECTR '
-              'logs. Tapping it runs everything paired to it.',
+              'One tag can run a tag action and several CONECTR logs. '
+              'Reminders and to-dos live in PLANR now.',
               style: TextStyle(
                   color: AppColors.textTertiary, fontSize: 12, height: 1.45),
             ),
