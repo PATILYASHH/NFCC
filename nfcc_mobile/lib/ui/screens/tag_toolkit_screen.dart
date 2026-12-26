@@ -57,7 +57,7 @@ class _TagToolkitScreenState extends State<TagToolkitScreen> {
     final close = showScanDialog(context, nfc,
         icon: Icons.copy_all_rounded,
         title: 'Step 1 of 2: hold the tag to copy',
-        subtitle: 'NFCC reads it first');
+        subtitle: 'ORBTR reads it first');
     await nfc.startInspectSession(
       onDiscovered: (snap) {
         close();
@@ -1062,7 +1062,7 @@ Future<void> lockTagFlow(BuildContext context, {String? expectUid}) async {
   final ok = await confirm(context,
       title: 'Lock this tag for good?',
       body: 'A locked tag can never be written, erased or unlocked again, '
-          'by NFCC or any other app. Its contents stay readable.',
+          'by ORBTR or any other app. Its contents stay readable.',
       action: 'Lock forever',
       danger: true);
   if (!ok || !context.mounted) return;

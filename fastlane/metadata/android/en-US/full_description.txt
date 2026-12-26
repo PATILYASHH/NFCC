@@ -1,34 +1,28 @@
-NFCC turns a cheap NFC sticker into a universal remote for your phone — and, optionally, your computer. One tap can toggle phone state, launch apps on your PC, or log a chai in your money and fitness apps. NFCC is also a full NFC tool: read, copy, write, erase and lock tags.
+ORBTR (formerly NFCC) connects your phone with your computers, and turns a cheap NFC sticker into a trigger. Pair your Windows, Mac or Linux computer by checking the same six digits on both screens; after that, a tap on a tag, or a routine in PLANR, can open an app, a link or what's on your phone on the computer.
 
-Everything runs locally. No cloud account, no subscription, no tracking. Your data stays on your device in a local SQLite database.
+Everything runs on your own devices and Wi-Fi. No cloud account, no subscription, no tracking.
 
 FEATURES
 
-• CONECTR logs — tap a sticker to log an expense in XPENC, or food or water in FITNS (ExoSynk Labs' offline money and fitness apps), through CONECTR. One tag can log ₹15 and 100 kcal at once; each entry waits for your Accept in the app. Templates and a double-tap guard included.
+• Pair your devices: phone and computer find each other on the same Wi-Fi, or connect by address. The link is encrypted, and paired devices reconnect by themselves.
 
-• NFC toolkit — read everything on a tag (chip, memory, lock state, every record), copy one tag onto another, erase, lock read-only, and keep saved tags with several records to write again.
+• ORBTR desktop for Windows, macOS and Linux: open apps and links, media keys, volume, lock, shortcuts, screenshots and Smart Switch (open what's on your phone on the computer).
 
-• Tags that tell PLANR — PLANR, ExoSynk Labs' offline planner, runs the routine you set for a tag when you tap it.
+• Tags that do things: a tag can tell PLANR (ExoSynk Labs' offline planner), log an expense in XPENC or food and water in FITNS through CONECTR, and run one action on the phone or a paired computer, all in one tap.
 
-• One action per tag — on this phone or your paired PC, including Smart Switch to open what's on your phone on the PC.
+• PLANR routines can run a step on your computer through ORBTR.
 
-• One tag, many jobs — the same tap can tell PLANR, send CONECTR logs and run its action.
+• NFC toolkit: read everything on a tag (chip, memory, lock state, every record), copy, erase, lock read-only, and keep saved tags to write again.
 
-• NFC Writer — write URLs, Wi-Fi credentials, phone numbers, SMS, email, location (pick on map), app launchers and UPI payment links to your tags.
-
-• Samsung-inspired dark UI — minimal, one-handed friendly, haptic feedback on every tap.
-
-OPTIONAL DESKTOP COMPANION
-
-Pair with the free NFC Control companion app for Windows (source: https://github.com/PATILYASHH/nfcc) over your local Wi-Fi — using a QR code — to extend 32 more actions to your PC: launch apps, lock workstation, control media, resize windows, type keystrokes, take screenshots and more. All traffic stays on your LAN.
+• NFC Writer: URLs, Wi-Fi, phone numbers, SMS, email, location, app launchers and UPI payment links.
 
 PERMISSIONS
 
-• NFC — read and write NFC tags.
-• Location (coarse) — Android requires this to read the Wi-Fi name for "only if" actions. The app does not send location anywhere.
-• Bluetooth — detect paired Bluetooth devices for "only if" actions.
-• Camera — scan the pairing QR code for the PC companion.
-• Internet — local Wi-Fi only (WebSocket to the paired PC).
-• Query all packages — list installed apps for the "Launch app" action.
+• NFC: read and write tags.
+• Location (coarse): Android needs it to read the Wi-Fi name. Nothing is sent anywhere.
+• Bluetooth: Bluetooth actions on the phone.
+• Camera: scan the pairing QR code of the older PC companion.
+• Internet: your local Wi-Fi only, to talk to your paired computers.
+• Query all packages: list installed apps for the "Open app" action.
 
-Free and open source, MIT licensed.
+Free and open source, MIT licensed. Made by ExoSynk Labs: https://github.com/PATILYASHH/ORBTR

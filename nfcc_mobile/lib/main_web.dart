@@ -42,7 +42,7 @@ class NfccWebApp extends StatelessWidget {
             create: (_) => PcConnectionService()),
       ],
       child: MaterialApp(
-        title: 'NFCC · Web Preview',
+        title: 'ORBTR · Web Preview',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.dark,
         builder: (context, child) {

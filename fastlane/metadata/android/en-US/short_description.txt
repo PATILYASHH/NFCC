@@ -1,1 +1,1 @@
-NFC tag toolkit and tap-to-run actions for your phone and PC.
+NFC tags and your phone connected to your computers. No cloud.

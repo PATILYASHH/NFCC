@@ -63,7 +63,7 @@ class NfccApp extends StatelessWidget {
             create: (_) => PcConnectionService()),
       ],
       child: MaterialApp(
-        title: 'NFCC',
+        title: 'ORBTR',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.dark,
         builder: (context, child) => MediaQuery(
@@ -114,13 +114,13 @@ class _PermissionWrapperState extends State<PermissionWrapper> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('NFCC',
+              Text('ORBTR',
                   style: TextStyle(
                       color: Colors.white,
                       fontSize: 32,
                       fontWeight: FontWeight.w800)),
               SizedBox(height: 8),
-              Text('NFC Control',
+              Text('Tags and devices',
                   style: TextStyle(color: AppColors.textSecondary)),
               SizedBox(height: 32),
               CircularProgressIndicator(color: AppColors.accentBlue),

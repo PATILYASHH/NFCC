@@ -154,7 +154,7 @@ class TagRecord {
     }
     if (tnf == 'media') {
       if (typeStr == 'application/com.nfccontrol.nfcc') {
-        return RecordView(RecordKind.nfcc, 'NFCC', _nfccMeaning(str(payload)));
+        return RecordView(RecordKind.nfcc, 'ORBTR', _nfccMeaning(str(payload)));
       }
       if (typeStr == 'application/vnd.wfa.wsc') {
         return RecordView(RecordKind.wifi, 'Wi-Fi network',

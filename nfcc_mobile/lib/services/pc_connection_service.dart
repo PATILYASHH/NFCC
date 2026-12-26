@@ -88,7 +88,7 @@ class PcConnectionService extends ChangeNotifier {
       _channel!.sink.add(jsonEncode({
         'type': 'auth',
         'token': _currentPc!.pairingToken,
-        'deviceName': 'NFCC Mobile',
+        'deviceName': 'ORBTR phone',
       }));
 
       // Listen for messages

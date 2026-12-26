@@ -1,6 +1,6 @@
 # Android permissions rationale
 
-Every permission in `nfcc_mobile/android/app/src/main/AndroidManifest.xml` is listed here with **why** the app requests it. F-Droid reviewers, users, and auditors — please read this to confirm NFCC does not quietly collect or exfiltrate anything.
+Every permission in `nfcc_mobile/android/app/src/main/AndroidManifest.xml` is listed here with **why** the app requests it. F-Droid reviewers, users, and auditors — please read this to confirm ORBTR does not quietly collect or exfiltrate anything.
 
 ## NFC
 
@@ -60,11 +60,11 @@ The app never queries GPS coordinates, never stores location data, and never sen
 
 ## CONECTR logs (no permission)
 
-Tags that log into XPENC and FITNS talk to the CONECTR app on the same phone through its content provider (`com.yash.xpenc.conectr.nfcc`). NFCC makes no network request for this; CONECTR does the syncing. The `<queries>` entries for `com.yash.xpenc.conectr`, `com.yash.xpenc` and `com.trakvrs.fitns` only let NFCC see whether those apps are installed and open them.
+Tags that log into XPENC and FITNS talk to the CONECTR app on the same phone through its content provider (`com.yash.xpenc.conectr.nfcc`). ORBTR makes no network request for this; CONECTR does the syncing. The `<queries>` entries for `com.yash.xpenc.conectr`, `com.yash.xpenc` and `com.trakvrs.fitns` only let ORBTR see whether those apps are installed and open them.
 
 ## Tags shared with PLANR
 
-NFCC declares one permission of its own, `com.nfccontrol.permission.READ_TAGS` (a runtime permission, protection level *dangerous*). An app holding it, in practice PLANR after you allow it, can read the names and UIDs of the tags you switched to **Tell PLANR**, through `TagsProvider` (`content://com.nfccontrol.nfcc_mobile.tags/tags`). Nothing else is shared, and nothing can be written. When such a tag is tapped, NFCC sends an explicit broadcast to PLANR's package only (`com.exosynk.planr`), with the tag's UID and name. The `<queries>` entry for `com.exosynk.planr` only lets NFCC see whether PLANR is installed.
+ORBTR declares one permission of its own, `com.nfccontrol.permission.READ_TAGS` (a runtime permission, protection level *dangerous*). An app holding it, in practice PLANR after you allow it, can read the names and UIDs of the tags you switched to **Tell PLANR**, through `TagsProvider` (`content://com.nfccontrol.nfcc_mobile.tags/tags`). Nothing else is shared, and nothing can be written. When such a tag is tapped, ORBTR sends an explicit broadcast to PLANR's package only (`com.exosynk.planr`), with the tag's UID and name. The `<queries>` entry for `com.exosynk.planr` only lets ORBTR see whether PLANR is installed.
 
 # Anti-features declaration
 

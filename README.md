@@ -25,8 +25,8 @@ run things on any of them. Free, open source, and no cloud.
 > what's on your phone on the computer. The link is encrypted and stays on your
 > network: no account, no server in between.
 
-ORBTR was called **NFCC** until 1.8. The phone app still shows the old name
-until the next update, and updates install over it with nothing lost.
+ORBTR was called **NFCC** until 1.8. Updating from NFCC installs over it,
+with your tags and history kept.
 
 ## What it does
 

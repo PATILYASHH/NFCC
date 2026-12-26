@@ -161,7 +161,7 @@ ${hasSocials ? '<div class="div"></div><div class="socials">$socialLinks</div>' 
 <button class="btn btn-secondary" id="shareBtn" onclick="shareCard()">${_svgShare(btnText)} Share</button>
 </div>
 </div>
-<div class="footer">Powered by NFCC</div>
+<div class="footer">Powered by ORBTR</div>
 </div>
 <script>
 // Minimal QR Code generator (numeric/byte mode, version auto)
@@ -282,7 +282,7 @@ String generateCompactCardHtml({
       '${title != null ? '<div style="font-size:14px;color:#8B949E;margin-top:2px">$title</div>' : ''}'
       '${(phone != null || email != null) ? '<div style="height:1px;background:#21262D;margin:16px 0"></div>$items' : ''}'
       '</div>'
-      '<div style="text-align:center;padding:8px;font-size:10px;color:#484F58">NFCC</div>'
+      '<div style="text-align:center;padding:8px;font-size:10px;color:#484F58">ORBTR</div>'
       '</div></body></html>';
 }
 

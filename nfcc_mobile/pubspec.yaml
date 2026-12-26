@@ -1,5 +1,5 @@
 name: nfcc_mobile
-description: "NFCC - NFC Control: Automate your phone and PC with NFC tags"
+description: "ORBTR: NFC tags and your phone connected to your computers"
 publish_to: 'none'
 
 version: 1.8.0+16

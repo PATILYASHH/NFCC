@@ -34,12 +34,12 @@
          their taps to it, to offer "When this tag is tapped". -->
     <permission
         android:name="com.nfccontrol.permission.READ_TAGS"
-        android:label="read your NFCC tags"
+        android:label="read your ORBTR tags"
         android:description="@string/read_tags_permission_description"
         android:protectionLevel="dangerous" />
 
     <application
-        android:label="NFCC"
+        android:label="ORBTR"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
 
@@ -88,7 +88,7 @@
         <service
             android:name=".SmartSwitchAccessibilityService"
             android:exported="true"
-            android:label="NFCC Smart Switch"
+            android:label="ORBTR Smart Switch"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
@@ -104,7 +104,7 @@
         <service
             android:name=".SmartSwitchNotificationListener"
             android:exported="true"
-            android:label="NFCC Smart Switch"
+            android:label="ORBTR Smart Switch"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
@@ -119,7 +119,7 @@
     </application>
     <queries>
         <!-- CONECTR (logs from NFC tags into XPENC / FITNS), and the apps
-             it serves, to open them from NFCC. -->
+             it serves, to open them from ORBTR. -->
         <package android:name="com.yash.xpenc.conectr"/>
         <package android:name="com.yash.xpenc"/>
         <package android:name="com.trakvrs.fitns"/>

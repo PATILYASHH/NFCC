@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="smart_switch_accessibility_description">Lets NFCC read the foreground app + browser URL bar + WhatsApp draft so it can hand off the current activity to your paired PC when you tap a Smart Switch tag. Only invoked at tap time; nothing is logged or sent in the background.</string>
+    <string name="smart_switch_accessibility_description">Lets ORBTR read the foreground app + browser URL bar + WhatsApp draft so it can hand off the current activity to your paired PC when you tap a Smart Switch tag. Only invoked at tap time; nothing is logged or sent in the background.</string>
     <string name="read_tags_permission_description">See the names of the NFC tags you set to send their taps to PLANR, so PLANR can run a routine when you tap one.</string>
 </resources>
