@@ -1,8 +1,5 @@
-NFCC 1.8.0
-• Tags can tell PLANR: tap one and PLANR runs the routine you set for it.
-• My tags: open a tag to choose what it does: tell PLANR, run one action on
-  your phone or PC, or log to XPENC / FITNS.
-• Smart Switch is now an action you can give any tag.
-• Devices: pair your computer with ORBTR desktop over an encrypted link.
-• Tag action lists and "only if" are gone; routines live in PLANR. Old tags
-  run their first action.
+NFCC is now ORBTR 1.8.0
+• Devices: pair your computer with ORBTR desktop (Windows, Mac, Linux) over an encrypted link.
+• Tags can tell PLANR, and PLANR routines can run a step on your computer.
+• My tags: each tag can tell PLANR, run one action, or log to XPENC / FITNS.
+• Smart Switch is now an action. Routines live in PLANR.

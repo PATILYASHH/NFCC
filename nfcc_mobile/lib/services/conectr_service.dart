@@ -246,7 +246,7 @@ class ConectrStatus {
     if (!installed) {
       return 'Install CONECTR to log into XPENC and FITNS from a tag.';
     }
-    if (!available) return 'Update CONECTR: this version doesn\'t know NFCC yet.';
+    if (!available) return 'Update CONECTR: this version doesn\'t know ORBTR yet.';
     if (signedIn == false) return 'Sign in to CONECTR.';
     if (!xpencSharing && !fitnsSharing) {
       return 'In XPENC or FITNS, turn on Settings → CONECTR → "Share with AI apps".';

@@ -191,7 +191,7 @@ class _HomeScreenState extends State<HomeScreen>
             shaderCallback: (b) => const LinearGradient(
               colors: [AppColors.accentWhite, AppColors.nfcGlow],
             ).createShader(b),
-            child: const Text('NFCC',
+            child: const Text('ORBTR',
                 style: TextStyle(
                     color: Colors.white,
                     fontSize: 24,
@@ -205,7 +205,7 @@ class _HomeScreenState extends State<HomeScreen>
               color: AppColors.surfaceHigh,
               borderRadius: BorderRadius.circular(6),
             ),
-            child: const Text('NFC Control',
+            child: const Text('Tags · Devices',
                 style: TextStyle(
                     color: AppColors.textTertiary,
                     fontSize: 10,

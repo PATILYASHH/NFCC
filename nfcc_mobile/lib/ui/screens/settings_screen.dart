@@ -134,8 +134,8 @@ class SettingsScreen extends StatelessWidget {
           _tile(
             icon: Icons.info_outline_rounded,
             color: AppColors.accentPurple,
-            title: 'NFCC - NFC Control',
-            subtitle: 'Version 1.0.0',
+            title: 'ORBTR',
+            subtitle: 'Version 1.8.0 · formerly NFCC · ExoSynk Labs',
             trailing: const SizedBox.shrink(),
             onTap: () {},
           ),

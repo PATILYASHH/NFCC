@@ -1,4 +1,4 @@
-# NFCC — User guide
+# ORBTR — User guide
 
 ## Installing
 
@@ -46,15 +46,15 @@ Any mix of the three, so a "Chai" tag can log ₹15 *and* 100 kcal. Start from a
 
 Each tap sends one suggestion per part to CONECTR; XPENC or FITNS adds it when you tap **Accept** there (or on CONECTR's notification). The **double-tap guard** (default 30 s) makes a tag brushed twice log once. **Send now** fires a log without a tag, to test the setup.
 
-Needs: CONECTR with NFCC support, signed in; *Share with AI apps* on in XPENC (and *Suggest entries*) and/or FITNS. The status card at the top of the screen says what's missing.
+Needs: CONECTR with ORBTR support, signed in; *Share with AI apps* on in XPENC (and *Suggest entries*) and/or FITNS. The status card at the top of the screen says what's missing.
 
 ### NFC toolkit
 Everything an NFC tool app does:
-- **Read a tag** — UID, chip (NTAG213/215/216, MIFARE, Type 4/5…), NFC Forum type, memory used, whether it's writable or lockable, and every record decoded: links, text, phone, email, location, Wi-Fi network name, app records and NFCC's own handles. Long-press a value to copy it.
-- **Copy a tag** — read one tag, then hold a blank one to write the same records. NFCC refuses to write back onto the tag it just read.
+- **Read a tag** — UID, chip (NTAG213/215/216, MIFARE, Type 4/5…), NFC Forum type, memory used, whether it's writable or lockable, and every record decoded: links, text, phone, email, location, Wi-Fi network name, app records and ORBTR's own handles. Long-press a value to copy it.
+- **Copy a tag** — read one tag, then hold a blank one to write the same records. ORBTR refuses to write back onto the tag it just read.
 - **Saved tags** — save what you read, or build a tag record by record (link, text, phone, email, location, open app), reorder, check the size against the chip, and write it to as many tags as you like.
 - **Erase** — wipes a tag's contents.
-- **Lock** — makes a tag read-only **for good**. Nothing can write, erase or unlock it after that, so NFCC asks first.
+- **Lock** — makes a tag read-only **for good**. Nothing can write, erase or unlock it after that, so ORBTR asks first.
 
 ### My tags
 Every tag you tap is listed under **My tags**. Open one to choose what it does, in any mix:
@@ -97,7 +97,7 @@ Copy something on the phone, click into any text box on the PC, tap the tag — 
 
 Setup: open a tag in **My tags** (stick it near your keyboard), tap **Run an action** and pick the PC action **Keyboard & Editing → Paste phone clipboard**.
 
-- Android 10+ only lets the focused app read the clipboard, so for these tags NFCC's invisible tap handler waits for focus (~100–200 ms) before reading. Android 12+ shows a "NFCC pasted from your clipboard" toast — that's expected. Other tags never touch the clipboard.
+- Android 10+ only lets the focused app read the clipboard, so for these tags ORBTR's invisible tap handler waits for focus (~100–200 ms) before reading. Android 12+ shows an "ORBTR pasted from your clipboard" toast — that's expected. Other tags never touch the clipboard.
 - Text only, up to 100,000 characters. The clip is held in memory for the tap and never saved on the phone; the PC log records only its length.
 - Long buzz = nothing on the phone clipboard, or PC not connected.
 
