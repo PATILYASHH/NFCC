@@ -172,7 +172,7 @@ class PcQuickActions extends StatelessWidget {
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: items.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (_, i) => _QuickChip(
           data: items[i],
           onTap: () => _fire(ctx, pc, items[i]),

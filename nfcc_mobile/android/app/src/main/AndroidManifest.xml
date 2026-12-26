@@ -104,6 +104,11 @@
         </service>
     </application>
     <queries>
+        <!-- CONECTR (logs from NFC tags into XPENC / FITNS), and the apps
+             it serves, to open them from NFCC. -->
+        <package android:name="com.yash.xpenc.conectr"/>
+        <package android:name="com.yash.xpenc"/>
+        <package android:name="com.trakvrs.fitns"/>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

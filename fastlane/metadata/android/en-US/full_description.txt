@@ -4,6 +4,8 @@ Everything runs locally. No cloud account, no subscription, no tracking. Your da
 
 FEATURES
 
+• CONECTR logs — tap a sticker to log an expense in XPENC, or food or water in FITNS (ExoSynk Labs' offline money and fitness apps), through CONECTR. One tag can log ₹15 and 100 kcal at once; each entry waits for your Accept in the app. Templates and a double-tap guard included.
+
 • Routines — IF/ELSE automations that evaluate time, weekday, Wi-Fi SSID, and Bluetooth state. 28 phone actions built in.
 
 • Tracking — counters (water, coffee, calories, reps) and state-aware IN/OUT toggles (home, office, gym). Each tap increments a counter or flips a state. Daily goals and progress rings included.

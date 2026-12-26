@@ -1,0 +1,13 @@
+NFCC 1.6.0 — Tap a tag, log it everywhere
+
+• CONECTR logs: a tag can log an expense in XPENC, and food or water in
+  FITNS, through CONECTR. Accept each entry in the app. Templates
+  (Chai, Coffee, Water, Lunch thali, Bus ticket…), one-tap write-and-pair,
+  and a double-tap guard.
+• New home: today's taps at a glance and a CONECTR card.
+• Fixed: after a tap that only ran trackers or TODOs, NFCC now steps back
+  to the app you were in.
+• Fixed: a routine with no matching condition no longer buzzes "failed"
+  when the same tag's trackers or TODOs ran.
+• Fixed: a tag's own history showed raw text instead of its taps.
+• Test runs of phone actions report what really happened.

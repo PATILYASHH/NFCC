@@ -115,6 +115,7 @@ class _AutomationsScreenState extends State<AutomationsScreen> {
       ),
     );
     if (confirm == true && automation.id != null) {
+      if (!mounted) return;
       final db = context.read<DatabaseService>();
       await db.deleteAutomation(automation.id!);
       _loadAutomations();

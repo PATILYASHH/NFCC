@@ -8,7 +8,7 @@ NFCC tags store a **single NDEF message**. The app uses the tag's UID as the pri
 | ------ | ----------------------- | ----------------------------------------------------- |
 | URI    | `https://`, `tel:`, `mailto:` etc. | Free-form URL.                                        |
 | Text   | —                       | Plain UTF-8 text.                                     |
-| MIME   | `application/com.nfccontrol.nfcc` | App handle. Payload prefixes:<br>• `NFCC:<id>` — routine<br>• `NFCC_T:<id>` — tracker<br>• `NFCC_D:<id>` — TODO |
+| MIME   | `application/com.nfccontrol.nfcc` | App handle. Payload prefixes:<br>• `NFCC:<id>` — routine<br>• `NFCC_T:<id>` — tracker<br>• `NFCC_D:<id>` — TODO<br>• `NFCC_L:<id>` — CONECTR log |
 | Wi-Fi  | `application/vnd.wfa.wsc` | Wi-Fi Simple Configuration credentials.              |
 | GeoURI | `geo:<lat>,<lng>`       | Coordinates.                                          |
 
@@ -20,6 +20,10 @@ When the mobile app writes a routine, it creates two records:
 2. **AAR** (Android Application Record) `com.nfccontrol.nfcc` → opens the app on tap
 
 The AAR ensures the device routes the tap to NFCC even if the user hasn't opened the app recently.
+
+## CONECTR log tag
+
+**Write tag** on a CONECTR log writes `NFCC_L:<id>` plus the AAR, and pairs the tag's UID in the same tap. On a fresh install, the first tap re-pairs the UID from the payload, as with trackers and TODOs.
 
 ## Supported chips
 

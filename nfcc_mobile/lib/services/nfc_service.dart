@@ -265,6 +265,11 @@ class NfcService {
 
   /// Build a custom MIME record so Android's default Tags app ignores it.
   /// Only our app (via foreground dispatch) will handle this MIME type.
+  /// NFCC's own record for [data] (`NFCC_L:7`, …) plus the app record, as
+  /// [startWriteSession] writes them.
+  static List<NdefRecord> nfccRecords(String data) =>
+      [_makeMimeRecord(data), _makeAar()];
+
   static NdefRecord _makeMimeRecord(String data) {
     const mimeType = 'application/com.nfccontrol.nfcc';
     return NdefRecord(

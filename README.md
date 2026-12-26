@@ -1,6 +1,8 @@
 # NFCC — NFC Control
 
-> Tap an NFC tag → run automations, log habits, and complete to-dos on your phone **and** PC.
+**by [ExoSynk Labs](https://github.com/ExoSynkLabs)**
+
+> Tap an NFC tag → run automations, log habits, complete to-dos, and log expenses and meals into XPENC and FITNS, on your phone **and** PC.
 
 <p align="left">
   <a href="https://github.com/PATILYASHH/nfcc/actions/workflows/android.yml"><img alt="Android APK" src="https://github.com/PATILYASHH/nfcc/actions/workflows/android.yml/badge.svg"></a>
@@ -11,6 +13,7 @@
   <img alt="License" src="https://img.shields.io/badge/license-MIT-blue.svg">
   <img alt="No tracking" src="https://img.shields.io/badge/tracking-none-success">
   <img alt="No ads" src="https://img.shields.io/badge/ads-none-success">
+  <a href="https://github.com/ExoSynkLabs"><img alt="Powered by ExoSynk Labs" src="https://img.shields.io/badge/powered%20by-ExoSynk%20Labs-white?labelColor=black"></a>
   <a href="https://github.com/sponsors/PATILYASHH"><img alt="Sponsor" src="https://img.shields.io/badge/sponsor-%E2%9D%A4-EC4899?logo=githubsponsors&logoColor=white"></a>
 </p>
 
@@ -23,12 +26,26 @@ NFCC turns a cheap NFC sticker into a universal remote. One tap can launch apps 
 
 ## ✨ Features
 
+- **CONECTR logs** *(new in 1.6)* — tap a sticker to log an expense in [XPENC](https://github.com/PATILYASHH/XPENC), and food or water in [FITNS](https://github.com/Parthmagdum/FITNS), through [CONECTR](https://github.com/PATILYASHH/CONECTR). One "Chai" tag can log ₹15 and 100 kcal in a single tap; each entry waits in the app for your Accept. Templates, a double-tap guard, and write-and-pair in one tap.
 - **Routines** — IF/ELSE branches over time, day, Wi-Fi, and Bluetooth. 28 phone actions, 32 PC actions.
 - **Tracking** — counters (water, coffee, calories, reps) and state-aware IN/OUT toggles (home, office, gym).
 - **TODOs** — daily with streak tracking or one-off tasks. Optional reminder time per task.
 - **One tag, many jobs** — a single tag can fire a routine, log multiple trackers, and complete several TODOs in one tap.
 - **Local-first** — everything runs on your LAN. No cloud account, no subscription.
 - **NFC Writer** — write URLs, Wi-Fi credentials, phone numbers, SMS, email, location, UPI payment links and more.
+
+## 🔗 Part of the ExoSynk ecosystem
+
+NFCC is one of [ExoSynk Labs](https://github.com/ExoSynkLabs)' offline-first apps. With **CONECTR logs**, a tag becomes the fastest way to put something into the others:
+
+| App | What a tag logs there |
+| --- | --- |
+| [XPENC](https://github.com/PATILYASHH/XPENC) — offline money manager | An expense or income, in the account and category you pick |
+| [FITNS](https://github.com/Parthmagdum/FITNS) — offline fitness | Food (calories and macros) or a glass of water |
+
+NFCC never writes into those apps. A tap goes to [CONECTR](https://github.com/PATILYASHH/CONECTR) (Android; needs the first CONECTR release after 1.8.0, which adds NFCC support), which brings it to XPENC or FITNS as a suggestion; it's added when you tap **Accept** there or on CONECTR's notification. Offline, CONECTR keeps the tap and sends it when you're back online.
+
+**Set up:** install CONECTR and sign in → in XPENC and/or FITNS turn on *Settings → CONECTR → Share with AI apps* → in NFCC open **CONECTR logs**, pick a template, **Write tag**.
 
 ## 📦 Downloads
 
@@ -106,4 +123,4 @@ Pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Every PR must
 
 ## 📜 License
 
-MIT © [Yash Patil](https://github.com/PATILYASHH). See [LICENSE](LICENSE).
+MIT © [Yash Patil](https://github.com/PATILYASHH) · [ExoSynk Labs](https://github.com/ExoSynkLabs). See [LICENSE](LICENSE).

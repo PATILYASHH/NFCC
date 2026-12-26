@@ -7,6 +7,7 @@ import '../models/nfc_tag.dart';
 import '../models/tag_scan_log.dart';
 import '../models/todo.dart';
 import '../models/tracker_log.dart';
+import 'conectr_service.dart';
 import 'database_service.dart';
 import 'nfc_intent_service.dart';
 import 'pc_connection_service.dart';
@@ -51,13 +52,19 @@ class SilentExecutor {
       } else if (ndefText.startsWith('NFCC_D:')) {
         final id = int.tryParse(ndefText.substring(7));
         if (id != null) await _ensureTodoTag(id, uid);
+      } else if (ndefText.startsWith('NFCC_L:')) {
+        final id = int.tryParse(ndefText.substring(7));
+        if (id != null) await _ensureConectrLogTag(id, uid);
       }
     }
 
-    // ── Dispatch trackers + todos bound to this tag (can be many) ──
+    // ── Dispatch trackers + todos + CONECTR logs bound to this tag ──
     final trackerSummary = await _dispatchTrackers(uid);
     final todoSummary = await _dispatchTodos(uid);
-    final extraFired = trackerSummary.isNotEmpty || todoSummary.isNotEmpty;
+    final conectr = await dispatchConectrLogs(uid);
+    final extraFired = trackerSummary.isNotEmpty ||
+        todoSummary.isNotEmpty ||
+        conectr.summaries.isNotEmpty;
 
     // Find automation from NDEF data (NFCC:<id>)
     Automation? automation;
@@ -73,15 +80,23 @@ class SilentExecutor {
 
     if (automation == null || !automation.isEnabled) {
       if (extraFired) {
-        debugPrint('NFCC: No automation but fired tracker/todo bindings');
-        await _vibrate(success: true);
-        await _logScan(uid, tag.nickname, null,
-            [...trackerSummary, ...todoSummary].join(' · '), true, null);
+        debugPrint('NFCC: No automation but fired tracker/todo/log bindings');
+        await _vibrate(success: conectr.failures == 0);
+        await _logScan(
+            uid,
+            tag.nickname,
+            null,
+            [...trackerSummary, ...todoSummary, ...conectr.summaries]
+                .join(' · '),
+            conectr.failures == 0,
+            conectr.firstError);
+        await NfcIntentService().retreatIfColdStartDispatch();
         return;
       }
       debugPrint('NFCC: No automation found or disabled');
       await _vibrate(success: false);
       await _logScan(uid, tag.nickname, null, null, false, 'No automation');
+      await NfcIntentService().retreatIfColdStartDispatch();
       return;
     }
 
@@ -96,15 +111,17 @@ class SilentExecutor {
 
     if (matched == null) {
       debugPrint('NFCC: No condition matched');
-      await _vibrate(success: false);
+      // Trackers, TODOs and logs on this tag still ran.
+      await _vibrate(success: extraFired && conectr.failures == 0);
       await _logScan(uid, tag.nickname, automation.name, null, false, 'No match');
+      await NfcIntentService().retreatIfColdStartDispatch();
       return;
     }
 
     debugPrint('NFCC: Matched branch: ${matched.label}, ${matched.actions.length} actions');
 
     // Execute actions (with per-action conditions)
-    int fails = 0;
+    int fails = conectr.failures;
     for (final action in matched.actions) {
       if (action.delayMs > 0) {
         await Future.delayed(Duration(milliseconds: action.delayMs));
@@ -287,10 +304,61 @@ class SilentExecutor {
     return summaries;
   }
 
+  /// Sends every CONECTR log bound to this tag to CONECTR, which brings it
+  /// to XPENC / FITNS to accept. A log tapped again within its cooldown is
+  /// skipped, so a tag brushed twice logs once.
+  Future<ConectrDispatch> dispatchConectrLogs(String uid,
+      {ConectrService? service}) async {
+    final out = ConectrDispatch();
+    try {
+      final logs = await _db.getConectrLogsForTagUid(uid);
+      if (logs.isEmpty) return out;
+      final conectr = service ?? ConectrService();
+      for (final log in logs) {
+        if (log.id == null || !log.enabled || !log.hasParts) continue;
+        final now = DateTime.now();
+        if (log.coolingDown(now)) {
+          out.summaries.add('${log.name}: already logged just now');
+          continue;
+        }
+        final results = await conectr.fire(log, now: now);
+        final bad = results.where((r) => !r.ok).toList();
+        if (results.any((r) => r.ok)) {
+          await _db.markConectrLogFired(log.id!, now);
+        }
+        if (bad.isEmpty) {
+          out.summaries.add('${log.name} → sent to accept in '
+              '${results.map((r) => r.appName).toSet().join(' & ')}');
+        } else {
+          out.failures += bad.length;
+          out.firstError ??= bad.first.error;
+          out.summaries
+              .add('${log.name}: ${bad.first.appName} — ${bad.first.error}');
+        }
+      }
+    } catch (e) {
+      debugPrint('NFCC: CONECTR log dispatch error: $e');
+      out.failures++;
+      out.firstError ??= '$e';
+    }
+    return out;
+  }
+
+  Future<void> _ensureConectrLogTag(int logId, String uid) async {
+    try {
+      final log = await _db.getConectrLogById(logId);
+      if (log == null || log.tagUids.contains(uid)) return;
+      await _db.addTagToConectrLog(logId, uid);
+      debugPrint('NFCC: Auto-bound tag $uid to CONECTR log ${log.name}');
+    } catch (e) {
+      debugPrint('NFCC: _ensureConectrLogTag error: $e');
+    }
+  }
+
   String _fmt(double v) =>
       v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
 
-  /// When a tag was written with NFCC_T:<id> but its UID isn't yet in the
+  /// When a tag was written with `NFCC_T:<id>` but its UID isn't yet in the
   /// tracker's binding list, add it. Idempotent.
   Future<void> _ensureTrackerTag(int trackerId, String uid) async {
     try {
@@ -333,17 +401,19 @@ class SilentExecutor {
       await _db.incrementTagScan(uid);
     }
     final trackerSummary = await _dispatchTrackers(uid);
+    final conectr = await dispatchConectrLogs(uid);
     final todos = await _db.getTodosForTagUid(uid);
+    final summary = [...trackerSummary, ...conectr.summaries];
     await _logScan(
         uid,
         tag.nickname,
         null,
-        trackerSummary.isEmpty ? null : trackerSummary.join(' · '),
-        true,
-        null);
+        summary.isEmpty ? null : summary.join(' · '),
+        conectr.failures == 0,
+        conectr.firstError);
     return ForegroundTapResult(
       tagLabel: tag.nickname ?? uid,
-      trackerSummary: trackerSummary.join(' · '),
+      trackerSummary: summary.join(' · '),
       todos: todos,
     );
   }
@@ -358,4 +428,11 @@ class ForegroundTapResult {
     required this.trackerSummary,
     required this.todos,
   });
+}
+
+/// What a tap's CONECTR logs did.
+class ConectrDispatch {
+  final List<String> summaries = [];
+  int failures = 0;
+  String? firstError;
 }

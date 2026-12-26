@@ -9,6 +9,7 @@ import '../widgets/todo_tap_sheet.dart';
 import '../../models/action_item.dart';
 import '../../models/automation.dart';
 import '../../models/condition_branch.dart';
+import 'conectr_logs_screen.dart';
 import 'nfc_writer_screen.dart';
 import 'routines_screen.dart';
 import 'settings_screen.dart';
@@ -32,6 +33,9 @@ class _HomeScreenState extends State<HomeScreen>
   int _trackerCount = 0;
   int _todoCount = 0;
   int _todosDoneToday = 0;
+  int _logCount = 0;
+  int _tapsToday = 0;
+  int _tapsOkToday = 0;
   bool _loading = true;
 
   @override
@@ -53,8 +57,13 @@ class _HomeScreenState extends State<HomeScreen>
       final routines = await db.getAllAutomations();
       final trackers = await db.getAllTrackers();
       final todos = await db.getAllTodos();
+      final logs = await db.getAllConectrLogs();
+      final today = await db.todayScanCounts();
       if (!mounted) return;
       setState(() {
+        _logCount = logs.length;
+        _tapsToday = today.taps;
+        _tapsOkToday = today.ok;
         _routineCount = routines.length;
         _smartSwitchTagCount = routines.where(_isSmartSwitchOnly).length;
         _trackerCount = trackers.length;
@@ -89,13 +98,13 @@ class _HomeScreenState extends State<HomeScreen>
 
   Future<void> _simulateTap() async {
     hapticMedium();
+    final executor = context.read<SilentExecutor>();
     final uids = await TagPickerSheet.show(context,
         multiSelect: false, title: 'Simulate a tap on…');
     if (uids == null || uids.isEmpty) return;
     final uid = uids.first;
 
-    final result =
-        await context.read<SilentExecutor>().foregroundTap(uid);
+    final result = await executor.foregroundTap(uid);
 
     if (!mounted) return;
 
@@ -186,7 +195,7 @@ class _HomeScreenState extends State<HomeScreen>
                     letterSpacing: 0.5)),
           ),
           const Spacer(),
-          Consumer<PcConnectionService>(builder: (_, pc, __) {
+          Consumer<PcConnectionService>(builder: (_, pc, _) {
             return AnimatedContainer(
               duration: const Duration(milliseconds: 300),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -290,6 +299,10 @@ class _HomeScreenState extends State<HomeScreen>
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
         children: [
+          _buildTodayStrip(),
+          const SizedBox(height: 14),
+          _buildConectrHero(),
+          const SizedBox(height: 12),
           _buildCategoryCard(
             icon: Icons.swap_horiz_rounded,
             gradient: const [Color(0xFF00B0FF), Color(0xFF22D3EE)],
@@ -338,6 +351,137 @@ class _HomeScreenState extends State<HomeScreen>
           const SizedBox(height: 18),
           _buildInfoFooter(),
         ],
+      ),
+    );
+  }
+
+  /// Today at a glance: taps, TODOs done, logs set up.
+  Widget _buildTodayStrip() {
+    Widget stat(String value, String label, Color color) => Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(value,
+                  style: TextStyle(
+                      color: color,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5)),
+              const SizedBox(height: 2),
+              Text(label,
+                  style: const TextStyle(
+                      color: AppColors.textTertiary, fontSize: 11.5)),
+            ],
+          ),
+        );
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          stat('$_tapsToday', 'taps today', AppColors.textPrimary),
+          stat(
+              _tapsToday == 0 ? '—' : '$_tapsOkToday/$_tapsToday',
+              'worked',
+              _tapsOkToday == _tapsToday
+                  ? AppColors.success
+                  : AppColors.warning),
+          stat(_todoCount == 0 ? '—' : '$_todosDoneToday/$_todoCount',
+              'TODOs done', AppColors.accentPurple),
+        ],
+      ),
+    );
+  }
+
+  /// CONECTR logs: the headline feature, tags that log into XPENC / FITNS.
+  Widget _buildConectrHero() {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(24),
+        onTap: () => _openAndReload(const ConectrLogsScreen()),
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: const LinearGradient(
+              colors: [Color(0xFF0F2A22), Color(0xFF101828), Color(0xFF241433)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.black,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: Colors.white24),
+                    ),
+                    child: const Text('CONECTR',
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1)),
+                  ),
+                  const SizedBox(width: 8),
+                  const Text('NEW',
+                      style: TextStyle(
+                          color: AppColors.accentGreen,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1)),
+                  const Spacer(),
+                  Text(
+                    '$_logCount ${_logCount == 1 ? 'log' : 'logs'}',
+                    style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              const Text('Tap a tag, log it everywhere',
+                  style: TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4)),
+              const SizedBox(height: 6),
+              const Text(
+                'One sticker on your mug logs ₹15 in XPENC and 100 kcal in '
+                'FITNS. You accept each entry in the app.',
+                style: TextStyle(
+                    color: AppColors.textSecondary, fontSize: 13, height: 1.45),
+              ),
+              const SizedBox(height: 14),
+              const Row(
+                children: [
+                  _AppPill(label: 'XPENC · money', color: AppColors.accentGreen),
+                  SizedBox(width: 8),
+                  _AppPill(
+                      label: 'FITNS · food & water',
+                      color: AppColors.accentOrange),
+                  Spacer(),
+                  Icon(Icons.arrow_forward_rounded,
+                      color: AppColors.textSecondary, size: 18),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -490,7 +634,7 @@ class _HomeScreenState extends State<HomeScreen>
                             fontSize: 14,
                             fontWeight: FontWeight.w700)),
                     SizedBox(height: 2),
-                    Text('Fire trackers + open TODO picker for a tag UID',
+                    Text('Fire trackers and logs, pick TODOs, for a tag',
                         style: TextStyle(
                             color: AppColors.textTertiary, fontSize: 11.5)),
                   ],
@@ -520,8 +664,8 @@ class _HomeScreenState extends State<HomeScreen>
           const SizedBox(width: 8),
           const Expanded(
             child: Text(
-              'One tag can belong to multiple trackers or TODOs. '
-              'Tapping it will log & complete everything paired.',
+              'One tag can belong to several trackers, TODOs and CONECTR '
+              'logs. Tapping it runs everything paired to it.',
               style: TextStyle(
                   color: AppColors.textTertiary, fontSize: 12, height: 1.45),
             ),
@@ -530,4 +674,23 @@ class _HomeScreenState extends State<HomeScreen>
       ),
     );
   }
+}
+
+class _AppPill extends StatelessWidget {
+  const _AppPill({required this.label, required this.color});
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: color.withValues(alpha: 0.35)),
+        ),
+        child: Text(label,
+            style: TextStyle(
+                color: color, fontSize: 11, fontWeight: FontWeight.w700)),
+      );
 }

@@ -47,7 +47,7 @@ class _TrackersScreenState extends State<TrackersScreen> {
       backgroundColor: Colors.transparent,
       builder: (_) => _TrackerEditorSheet(existing: existing),
     );
-    if (result == null) return;
+    if (result == null || !mounted) return;
     final db = context.read<DatabaseService>();
     if (existing == null) {
       await db.insertTracker(result);
@@ -82,7 +82,7 @@ class _TrackersScreenState extends State<TrackersScreen> {
         ],
       ),
     );
-    if (ok == true) {
+    if (ok == true && mounted) {
       await context.read<DatabaseService>().deleteTracker(t.id!);
       _load();
     }
@@ -521,7 +521,7 @@ class _TrackerEditorSheetState extends State<_TrackerEditorSheet> {
   late TextEditingController _goalCtrl;
   String _type = 'counter';
   int _iconCode = Icons.water_drop_rounded.codePoint;
-  int _colorValue = AppColors.accentBlue.value;
+  int _colorValue = AppColors.accentBlue.toARGB32();
   List<String> _tagUids = [];
 
   static const _presets = <_TrackerPreset>[
@@ -585,7 +585,7 @@ class _TrackerEditorSheetState extends State<_TrackerEditorSheet> {
     _goalCtrl = TextEditingController(text: e?.dailyGoal?.toString() ?? '');
     _type = e?.type ?? 'counter';
     _iconCode = e?.iconCode ?? Icons.water_drop_rounded.codePoint;
-    _colorValue = e?.colorValue ?? AppColors.accentBlue.value;
+    _colorValue = e?.colorValue ?? AppColors.accentBlue.toARGB32();
     _tagUids = [...(e?.tagUids ?? [])];
   }
 
@@ -606,7 +606,7 @@ class _TrackerEditorSheetState extends State<_TrackerEditorSheet> {
       _amountCtrl.text = p.perTap.toString();
       _goalCtrl.text = p.goal?.toString() ?? '';
       _iconCode = p.icon.codePoint;
-      _colorValue = p.color.value;
+      _colorValue = p.color.toARGB32();
     });
     hapticLight();
   }
@@ -702,7 +702,7 @@ class _TrackerEditorSheetState extends State<_TrackerEditorSheet> {
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         itemCount: _presets.length,
-                        separatorBuilder: (_, __) => const SizedBox(width: 8),
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
                         itemBuilder: (_, i) {
                           final p = _presets[i];
                           return GestureDetector(
@@ -824,9 +824,9 @@ class _TrackerEditorSheetState extends State<_TrackerEditorSheet> {
                     Wrap(
                       spacing: 10, runSpacing: 10,
                       children: _colorChoices.map((c) {
-                        final sel = c.value == _colorValue;
+                        final sel = c.toARGB32() == _colorValue;
                         return GestureDetector(
-                          onTap: () => setState(() => _colorValue = c.value),
+                          onTap: () => setState(() => _colorValue = c.toARGB32()),
                           child: Container(
                             width: 32, height: 32,
                             decoration: BoxDecoration(
