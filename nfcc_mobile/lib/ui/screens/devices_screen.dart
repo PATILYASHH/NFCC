@@ -152,7 +152,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
             const SizedBox(height: 18),
             const _Label('NEARBY'),
             if (nearby.isEmpty)
-              const _Hint('Looking on your Wi-Fi… Both devices need ORBTR open and the same network.'),
+              const _Hint('Looking on your Wi-Fi… Both devices need ORBTR running on the same network.'),
             for (final d in nearby)
               _DeviceTile(
                 icon: iconFor(d.type),
@@ -171,6 +171,21 @@ class _DevicesScreenState extends State<DevicesScreen> {
               onPressed: _byAddress,
               icon: const Icon(Icons.lan_rounded, size: 18),
               label: const Text('Connect by address'),
+            ),
+            const SizedBox(height: 18),
+            const _Label('IN THE BACKGROUND'),
+            Container(
+              decoration: BoxDecoration(color: AppColors.surfaceElevated, borderRadius: BorderRadius.circular(16)),
+              child: SwitchListTile(
+                value: o.stayConnected,
+                onChanged: (on) => o.setStayConnected(on),
+                activeThumbColor: AppColors.accentWhite,
+                title: const Text('Stay connected in the background',
+                    style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w600)),
+                subtitle: const Text(
+                    'Tags, PLANR and your computer reach this phone with ORBTR closed. A quiet notification shows while it does.',
+                    style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+              ),
             ),
             const SizedBox(height: 18),
             const _Label('CLASSIC PC COMPANION'),

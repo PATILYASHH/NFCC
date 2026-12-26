@@ -29,6 +29,11 @@
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- ORBTR stays linked to paired computers while closed (OrbtrLinkService), finds them by
+         Wi-Fi broadcast (multicast lock), and starts again after a restart. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- PLANR (or another app the user allows) may read which tags send
          their taps to it, to offer "When this tag is tapped". -->
@@ -118,6 +123,19 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <!-- Keeps the link to paired computers while ORBTR is closed (see OrbtrLinkService.kt). -->
+        <service
+            android:name=".OrbtrLinkService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+        <receiver
+            android:name=".OrbtrBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <!-- Another app asks to run one action on the paired computer (see DeviceActionActivity.kt). -->
         <activity
             android:name=".DeviceActionActivity"

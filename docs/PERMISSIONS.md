@@ -57,6 +57,9 @@ The app never queries GPS coordinates, never stores location data, and never sen
 | `MEDIA_CONTENT_CONTROL` | Read the playing position of the foreground app's media session (a video's timestamp), so the PC opens it at the same point. |
 | `FOREGROUND_SERVICE` | Keep the Smart Switch capture alive for the moment of the handoff. |
 | `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | The foreground-service type Android 14+ requires for the media-session read above. |
+| `FOREGROUND_SERVICE_CONNECTED_DEVICE` | "Stay connected in the background": a quiet, always-visible notification while ORBTR keeps its encrypted link to your paired computers with the app closed. On by default once a computer is paired; off in Devices. |
+| `CHANGE_WIFI_MULTICAST_STATE` | Many phones drop Wi-Fi broadcasts unless an app asks for them; ORBTR finds computers on your network by broadcast (UDP 1816). Held only while ORBTR is linked or looking. |
+| `RECEIVE_BOOT_COMPLETED` | Starts the background link again after the phone restarts or ORBTR updates, if it was on. Nothing else runs at boot. |
 
 ## CONECTR logs (no permission)
 

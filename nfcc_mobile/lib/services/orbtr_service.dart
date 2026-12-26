@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:orbtr_link/orbtr_link.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -51,6 +52,42 @@ class OrbtrService extends ChangeNotifier {
 
   Future<void> start() => _starting ??= _start();
 
+  // ── In the background ─────────────────────────────────────────────────
+
+  static const _background = MethodChannel('com.nfccontrol/background');
+  bool _stayConnected = true;
+
+  /// "Stay connected in the background": a quiet notification while ORBTR
+  /// keeps its link with the app closed. On by default; only runs while a
+  /// computer is paired.
+  bool get stayConnected => _stayConnected;
+
+  Future<void> setStayConnected(bool on) async {
+    _stayConnected = on;
+    notifyListeners();
+    await _call('setWanted', {'on': on});
+    await _syncBackground();
+  }
+
+  Future<void> _syncBackground() async {
+    if (_stayConnected && hasPairedComputer) {
+      await _call('start');
+    } else {
+      await _call('stop');
+    }
+  }
+
+  Future<Object?> _call(String method, [Map<String, Object?>? args]) async {
+    try {
+      return await _background.invokeMethod<Object?>(method, args);
+    } on MissingPluginException {
+      return null; // tests, web, desktop
+    } catch (e) {
+      debugPrint('ORBTR: background $method failed: $e');
+      return null;
+    }
+  }
+
   Future<void> _start() async {
     try {
       final dir = Directory('${(await getApplicationSupportDirectory()).path}/orbtr');
@@ -60,8 +97,11 @@ class OrbtrService extends ChangeNotifier {
       node.onPairRequest.listen(_pairRequests.add);
       node.onLinksChanged.listen((_) => _refresh());
       node.onDiscovered.listen((_) => notifyListeners());
+      // Many phones drop Wi-Fi broadcasts unless an app asks for them.
+      await _call('multicast', {'on': true});
       await node.start();
       _node = node;
+      _stayConnected = (await _call('wanted')) != false;
       await _refresh();
       await node.reconnectKnown();
     } catch (e) {
@@ -75,6 +115,7 @@ class OrbtrService extends ChangeNotifier {
     if (n == null) return;
     _paired = await n.trust.all();
     notifyListeners();
+    await _syncBackground();
   }
 
   Future<void> rename(String name) async {
