@@ -65,6 +65,9 @@ object OrbtrEngine {
         MethodChannel(messenger, ClipboardBridge.CHANNEL).setMethodCallHandler(ClipboardBridge(app))
         MethodChannel(messenger, ConectrBridge.CHANNEL).setMethodCallHandler(ConectrBridge(app))
         MethodChannel(messenger, PlanrBridge.CHANNEL).setMethodCallHandler(PlanrBridge(app))
+        val alerts = MethodChannel(messenger, PhoneAlerts.CHANNEL)
+        alerts.setMethodCallHandler(PhoneAlerts.Bridge(app))
+        PhoneAlerts.channel = alerts
         val deviceRequests = MethodChannel(messenger, DeviceActionActivity.CHANNEL)
         deviceRequests.setMethodCallHandler(DeviceRequestsBridge(app))
         DeviceActionActivity.onRequest = { Handler(Looper.getMainLooper()).post { deviceRequests.invokeMethod("check", null) } }

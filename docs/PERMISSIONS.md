@@ -61,6 +61,15 @@ The app never queries GPS coordinates, never stores location data, and never sen
 | `CHANGE_WIFI_MULTICAST_STATE` | Many phones drop Wi-Fi broadcasts unless an app asks for them; ORBTR finds computers on your network by broadcast (UDP 1816). Held only while ORBTR is linked or looking. |
 | `RECEIVE_BOOT_COMPLETED` | Starts the background link again after the phone restarts or ORBTR updates, if it was on. Nothing else runs at boot. |
 
+## Calls and notifications on your computer (off until the user turns them on)
+
+No new permission. These use **notification access** (the `BIND_NOTIFICATION_LISTENER_SERVICE` service Smart Switch already declares), which the user grants in Android's settings. With it on, ORBTR sends a paired computer only:
+
+- a ringing call (who is calling, and the call screen's Answer and Decline buttons), when "Show calls on my computer" is on;
+- notifications from the apps the user picks, when "Show notifications on my computer" is on.
+
+Nothing is stored or sent anywhere else. Answer and Decline press the notification's own buttons, so ORBTR doesn't ask for `READ_PHONE_STATE`, `READ_CALL_LOG` or `ANSWER_PHONE_CALLS`. Mute uses `MODIFY_AUDIO_SETTINGS` (already declared) to turn the ringer down until the call ends.
+
 ## CONECTR logs (no permission)
 
 Tags that log into XPENC and FITNS talk to the CONECTR app on the same phone through its content provider (`com.yash.xpenc.conectr.nfcc`). ORBTR makes no network request for this; CONECTR does the syncing. The `<queries>` entries for `com.yash.xpenc.conectr`, `com.yash.xpenc` and `com.trakvrs.fitns` only let ORBTR see whether those apps are installed and open them.

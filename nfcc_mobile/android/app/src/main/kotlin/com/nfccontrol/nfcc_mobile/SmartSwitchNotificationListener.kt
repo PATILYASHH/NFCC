@@ -4,12 +4,35 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 
 /**
- * Stub notification listener — exists ONLY to be the auth token for
- * MediaSessionManager.getActiveSessions(). We don't read or post-process
- * notifications. The component name is what MediaSessionManager wants;
- * granting the permission is what unlocks media-session reads system-wide.
+ * Notification access for ORBTR. Two uses:
+ *  - the auth token for MediaSessionManager.getActiveSessions() (Smart Switch);
+ *  - showing calls and chosen apps' notifications on a paired computer, when the
+ *    person turns that on (see PhoneAlerts.kt). Nothing is read or sent otherwise.
  */
 class SmartSwitchNotificationListener : NotificationListenerService() {
-    override fun onNotificationPosted(sbn: StatusBarNotification?) { /* no-op */ }
-    override fun onNotificationRemoved(sbn: StatusBarNotification?) { /* no-op */ }
+    override fun onListenerConnected() {
+        instance = this
+    }
+
+    override fun onListenerDisconnected() {
+        if (instance === this) instance = null
+    }
+
+    override fun onDestroy() {
+        if (instance === this) instance = null
+        super.onDestroy()
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        if (sbn != null) PhoneAlerts.posted(this, sbn)
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        if (sbn != null) PhoneAlerts.removed(this, sbn)
+    }
+
+    companion object {
+        @Volatile
+        var instance: SmartSwitchNotificationListener? = null
+    }
 }

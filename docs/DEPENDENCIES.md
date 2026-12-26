@@ -30,6 +30,13 @@ Run `flutter pub deps` to see the full transitive tree.
 | `pointycastle` (via basic_utils) | ^4.0.0 | MIT   | Crypto primitives (pure Dart)              |
 | `latlong2`             | ^0.9.1  | Apache-2.0     | LatLng data type for flutter_map           |
 
+## Desktop app (orbtr_desktop)
+
+| Package | Version | License | Purpose |
+| --- | --- | --- | --- |
+| `orbtr_link` (in repo) | path | MIT | Same device link as the phone |
+| `flutter_local_notifications` | ^23.2.0 | BSD-3-Clause | The computer's own notifications for calls and messages from the phone |
+
 ## Dev dependencies (not shipped)
 
 | Package         | License | Purpose      |

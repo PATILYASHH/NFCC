@@ -52,6 +52,45 @@ class OrbtrService extends ChangeNotifier {
 
   Future<void> start() => _starting ??= _start();
 
+  // ── For other features (phone alerts) ─────────────────────────────────
+
+  final _handlers = <String, PacketHandler>{};
+  final _computerLinked = StreamController<DeviceLink>.broadcast();
+  Set<String> _openComputers = {};
+
+  /// Answers [type] packets from paired devices, now and after a restart.
+  void handle(String type, PacketHandler handler) {
+    _handlers[type] = handler;
+    _node?.on(type, handler);
+  }
+
+  /// A paired computer just came online.
+  Stream<DeviceLink> get computerLinked => _computerLinked.stream;
+
+  List<DeviceLink> get openComputers => [
+        for (final l in links)
+          if (l.trusted && l.isOpen && l.peer.type != DeviceType.phone && l.peer.type != DeviceType.tablet) l
+      ];
+
+  /// Sends [p] to every paired computer that is online now.
+  void sendToComputers(Packet p) {
+    for (final l in openComputers) {
+      try {
+        l.send(p);
+      } catch (e) {
+        debugPrint('ORBTR: send ${p.type} failed: $e');
+      }
+    }
+  }
+
+  void _linksChanged() {
+    final now = openComputers;
+    for (final l in now) {
+      if (!_openComputers.contains(l.peer.id)) _computerLinked.add(l);
+    }
+    _openComputers = {for (final l in now) l.peer.id};
+  }
+
   // ── In the background ─────────────────────────────────────────────────
 
   static const _background = MethodChannel('com.nfccontrol/background');
@@ -95,7 +134,11 @@ class OrbtrService extends ChangeNotifier {
           name: 'Android phone', type: DeviceType.phone);
       final node = OrbtrNode(identity: identity, trust: FileTrustStore(File('${dir.path}/trust.json')));
       node.onPairRequest.listen(_pairRequests.add);
-      node.onLinksChanged.listen((_) => _refresh());
+      node.onLinksChanged.listen((_) {
+        _linksChanged();
+        _refresh();
+      });
+      _handlers.forEach(node.on);
       node.onDiscovered.listen((_) => notifyListeners());
       // Many phones drop Wi-Fi broadcasts unless an app asks for them.
       await _call('multicast', {'on': true});

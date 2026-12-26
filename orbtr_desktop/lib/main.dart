@@ -6,6 +6,8 @@ import 'package:orbtr_link/orbtr_link.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'actions.dart';
+import 'phone_alerts.dart';
+import 'system_notifier.dart';
 
 /// ORBTR for Windows, macOS and Linux: pairs with your phone and runs what
 /// its tags and PLANR ask for.
@@ -48,10 +50,13 @@ class _Event {
 }
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, this.node});
+  const HomePage({super.key, this.node, this.alerts});
 
   /// Injected in tests; otherwise made from the saved identity.
   final OrbtrNode? node;
+
+  /// Injected in tests; otherwise shown as the computer's own notifications too.
+  final PhoneAlerts? alerts;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -65,11 +70,42 @@ class _HomePageState extends State<HomePage> {
   bool _allowActions = true;
   List<String> _ips = [];
   String? _error;
+  late final PhoneAlerts _alerts = widget.alerts ?? PhoneAlerts();
 
   @override
   void initState() {
     super.initState();
+    _alerts.addListener(_changed);
     _start();
+  }
+
+  @override
+  void dispose() {
+    _alerts.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  /// From the computer's own notification: a button, or the notification itself.
+  Future<void> _fromSystem(String alertId, String? action) async {
+    final a = _alerts.byId(alertId);
+    if (a == null || action == null) return;
+    if (action == 'mute') return _mute(a);
+    final b = action == 'answer' ? a.answer : action == 'decline' ? a.decline : null;
+    if (b != null) await _press(a, b);
+  }
+
+  Future<void> _press(PhoneAlert a, AlertAction b) async {
+    final error = await _alerts.press(a, b);
+    _log(error == null ? '${a.title.isEmpty ? a.appName : a.title}: ${b.title}' : '${b.title}: $error', ok: error == null);
+  }
+
+  Future<void> _mute(PhoneAlert a) async {
+    final error = await _alerts.mute(a);
+    _log(error == null ? 'Muted the call on ${a.deviceName}' : 'Mute: $error', ok: error == null);
   }
 
   Future<void> _start() async {
@@ -93,6 +129,12 @@ class _HomePageState extends State<HomePage> {
         _log('${link.peer.name} sent a link', ok: r.ok);
         return Packet(PacketType.actionResult, r.toJson());
       });
+      _alerts.attach(node);
+      if (widget.alerts == null && LocalSystemNotifier.supported) {
+        final system = LocalSystemNotifier((id, action) => _fromSystem(id, action));
+        await system.init();
+        _alerts.notifier = system;
+      }
       _node = node;
       _ips = [
         for (final i in await NetworkInterface.list(type: InternetAddressType.IPv4))
@@ -230,6 +272,17 @@ class _HomePageState extends State<HomePage> {
                       style: const TextStyle(color: _faint, fontSize: 12.5),
                     ),
                     const SizedBox(height: 24),
+                    if (_alerts.items.isNotEmpty) ...[
+                      const _Label('FROM YOUR PHONE'),
+                      for (final a in _alerts.items)
+                        _AlertCard(
+                          alert: a,
+                          onPress: (b) => _press(a, b),
+                          onMute: () => _mute(a),
+                          onHide: () => _alerts.remove(a.id),
+                        ),
+                      const SizedBox(height: 20),
+                    ],
                     const _Label('PAIRED'),
                     if (_paired.isEmpty)
                       const _Hint('Nothing paired yet. Open ORBTR on your phone on the same Wi-Fi.'),
@@ -348,4 +401,80 @@ class _Tile extends StatelessWidget {
           ?trailing,
         ]),
       );
+}
+
+/// A call ringing on the phone, or one of its notifications.
+class _AlertCard extends StatelessWidget {
+  const _AlertCard({required this.alert, required this.onPress, required this.onMute, required this.onHide});
+  final PhoneAlert alert;
+  final void Function(AlertAction) onPress;
+  final VoidCallback onMute;
+  final VoidCallback onHide;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = alert;
+    final time = '${a.at.hour.toString().padLeft(2, '0')}:${a.at.minute.toString().padLeft(2, '0')}';
+    final title = a.call ? 'Call from ${a.title.isEmpty ? 'unknown' : a.title}' : (a.title.isEmpty ? a.appName : a.title);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      decoration: BoxDecoration(
+        color: _surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: a.call ? Colors.greenAccent : _border),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(a.call ? Icons.call_rounded : Icons.notifications_rounded,
+              size: 18, color: a.call ? Colors.greenAccent : _glow),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text('${a.appName} · ${a.deviceName} · $time',
+                style: const TextStyle(color: _faint, fontSize: 12)),
+          ),
+          IconButton(
+            tooltip: 'Hide here',
+            onPressed: onHide,
+            icon: const Icon(Icons.close_rounded, size: 18, color: _faint),
+          ),
+        ]),
+        Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        if (!a.call && a.text.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(a.text, style: const TextStyle(color: _muted, fontSize: 13)),
+          ),
+        if (a.call || a.actions.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Wrap(spacing: 8, runSpacing: 6, children: [
+              if (a.call && a.answer != null)
+                FilledButton.icon(
+                  onPressed: () => onPress(a.answer!),
+                  style: FilledButton.styleFrom(backgroundColor: Colors.green),
+                  icon: const Icon(Icons.call_rounded, size: 18),
+                  label: Text(a.answer!.title.isEmpty ? 'Answer' : a.answer!.title),
+                ),
+              if (a.call && a.decline != null)
+                FilledButton.icon(
+                  onPressed: () => onPress(a.decline!),
+                  style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+                  icon: const Icon(Icons.call_end_rounded, size: 18),
+                  label: Text(a.decline!.title.isEmpty ? 'Decline' : a.decline!.title),
+                ),
+              if (a.call)
+                OutlinedButton.icon(
+                  onPressed: onMute,
+                  icon: const Icon(Icons.volume_off_rounded, size: 18),
+                  label: const Text('Mute'),
+                ),
+              if (!a.call)
+                for (final b in a.actions)
+                  OutlinedButton(onPressed: () => onPress(b), child: Text(b.title)),
+            ]),
+          ),
+      ]),
+    );
+  }
 }
