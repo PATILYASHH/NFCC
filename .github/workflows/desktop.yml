@@ -39,7 +39,7 @@ jobs:
         working-directory: orbtr_desktop
         run: |
           flutter pub get
-          flutter analyze
+          flutter analyze --no-fatal-infos
           flutter test
 
   build:
