@@ -88,7 +88,7 @@ class _SmartSwitchScreenState extends State<SmartSwitchScreen>
   /// A Smart Switch tag is an automation with exactly one Always branch,
   /// exactly one PC `smartSwitch` action, no other actions, and a paired
   /// tag UID. We exclude anything else even if it contains smartSwitch,
-  /// because mixed automations belong on the Routines screen.
+  /// because mixed automations belong on the Tag actions screen.
   static bool _isSmartSwitchOnly(Automation a) {
     if (a.tagUid == null) return false;
     if (a.branches.length != 1) return false;

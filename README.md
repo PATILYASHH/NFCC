@@ -20,17 +20,18 @@
 > NFCC is **100% free and open source (MIT)** — no ads, no tracking, no paid tier, forever.
 > If it saves you time, [sponsor the project ❤](https://github.com/sponsors/PATILYASHH) to keep releases, builds, and F-Droid submissions coming.
 
-NFCC turns a cheap NFC sticker into a universal remote. One tap can launch apps on your PC, toggle phone state, log a glass of water, clock in at work, or tick off a daily TODO — and the same tag can do all of that at once.
+NFCC turns a cheap NFC sticker into a universal remote, and a pocket NFC toolkit. One tap can launch apps on your PC, toggle phone state, or log a chai in XPENC and FITNS. NFCC also reads, copies, writes and locks tags like a dedicated NFC tool app.
 
 ---
 
 ## ✨ Features
 
 - **CONECTR logs** *(new in 1.6)* — tap a sticker to log an expense in [XPENC](https://github.com/PATILYASHH/XPENC), and food or water in [FITNS](https://github.com/Parthmagdum/FITNS), through [CONECTR](https://github.com/PATILYASHH/CONECTR). One "Chai" tag can log ₹15 and 100 kcal in a single tap; each entry waits in the app for your Accept. Templates, a double-tap guard, and write-and-pair in one tap.
-- **Routines** — IF/ELSE branches over time, day, Wi-Fi, and Bluetooth. 28 phone actions, 32 PC actions.
-- **Tracking** — counters (water, coffee, calories, reps) and state-aware IN/OUT toggles (home, office, gym).
-- **TODOs** — daily with streak tracking or one-off tasks. Optional reminder time per task.
-- **One tag, many jobs** — a single tag can fire a routine, log multiple trackers, and complete several TODOs in one tap.
+- **NFC toolkit** *(new in 1.7)* — read everything on a tag (chip, memory, lock state, every record), copy one tag onto another, erase, lock read-only, and keep **saved tags** with several records to write again any time.
+- **Tag actions** — a tag runs a list of phone and PC actions on every tap. 28 phone actions, 32 PC actions, with an optional "only if" on Wi-Fi or Bluetooth per action.
+- **Smart Switch** — tap to send what's open on your phone to your PC.
+- **One tag, many jobs** — a single tag can run its tag action and several CONECTR logs in one tap.
+- **Schedules, reminders and to-dos** live in [PLANR](https://github.com/PATILYASHH/PLANR) now. NFCC is for the tap.
 - **Local-first** — everything runs on your LAN. No cloud account, no subscription.
 - **NFC Writer** — write URLs, Wi-Fi credentials, phone numbers, SMS, email, location, UPI payment links and more.
 
@@ -109,7 +110,7 @@ npm install && npm run dev
 ## 📚 Documentation
 
 - [Architecture overview](docs/ARCHITECTURE.md) — how phone, PC, and tag talk to each other
-- [User guide](docs/USER_GUIDE.md) — routines, tracking, TODOs, tag pairing
+- [User guide](docs/USER_GUIDE.md) — NFC toolkit, tag actions, CONECTR logs, tag pairing
 - [PC companion networking](docs/PC_COMPANION.md) — ports, reconnect, firewall, VPN
 - [NFC data format](docs/NFC_DATA_FORMAT.md) — what's written to a tag
 - [Android permissions rationale](docs/PERMISSIONS.md) — every permission justified + anti-features declaration

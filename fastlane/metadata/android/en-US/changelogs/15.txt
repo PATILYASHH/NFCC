@@ -1,0 +1,8 @@
+NFCC 1.7.0
+• NFC toolkit: read every detail of a tag, copy, erase and lock tags.
+• Saved tags: build tags with several records and write them again.
+• Routines are now tag actions: one list of phone and PC actions per tag.
+• TODOs, trackers and schedules moved to PLANR. Old scheduled routines keep
+  working until edited.
+• Test a tag runs a tag without the sticker.
+• Fixed: most NTAG chips were misread.

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:nfc_manager/nfc_manager.dart';
 import 'package:nfc_manager/nfc_manager_android.dart';
 import 'package:nfc_manager/ndef_record.dart';
+import '../models/tag_record.dart';
 
 /// NFC tag scan result with extracted info
 class NfcScanResult {
@@ -82,6 +83,154 @@ class NfcService {
         }
         await _stopSession();
       },
+    );
+  }
+
+  /// Reads everything about the next tag: chip, capacity, lock state and
+  /// every NDEF record (read fresh from the tag, not Android's cache).
+  Future<void> startInspectSession({
+    required void Function(TagSnapshot snapshot) onDiscovered,
+    void Function(String error)? onError,
+  }) async {
+    await _stopSession();
+    _sessionActive = true;
+    await _suppressForegroundDispatch();
+
+    await NfcManager.instance.startSession(
+      pollingOptions: {
+        NfcPollingOption.iso14443,
+        NfcPollingOption.iso15693,
+        NfcPollingOption.iso18092,
+      },
+      onDiscovered: (NfcTag tag) async {
+        try {
+          onDiscovered(await _snapshot(tag));
+        } catch (e) {
+          onError?.call('$e');
+        }
+        await _stopSession();
+      },
+    );
+  }
+
+  /// Writes [records] to the next tag, if it fits, and reports its UID.
+  /// With [expectUid], only that very tag is written.
+  Future<void> startWriteRecordsSession({
+    required List<NdefRecord> records,
+    String? expectUid,
+    required void Function(bool success, String? uid, String message)
+        onResult,
+  }) async {
+    await _stopSession();
+    _sessionActive = true;
+    await _suppressForegroundDispatch();
+
+    await NfcManager.instance.startSession(
+      pollingOptions: {
+        NfcPollingOption.iso14443,
+        NfcPollingOption.iso15693,
+      },
+      onDiscovered: (NfcTag tag) async {
+        final uid = _extractUid(tag);
+        try {
+          if (expectUid != null && uid != expectUid) {
+            onResult(false, uid, 'That\'s a different tag. Hold the same tag you picked.');
+          } else {
+            final ndef = NdefAndroid.from(tag);
+            final size = records.fold<int>(
+                0, (s, r) => s + TagRecord.fromNdef(r).size);
+            if (ndef == null) {
+              final formatable = NdefFormatableAndroid.from(tag);
+              if (formatable == null) {
+                onResult(false, uid, 'This tag can\'t hold NDEF data');
+              } else {
+                await formatable.format(NdefMessage(records: records));
+                onResult(true, uid, 'Formatted and written');
+              }
+            } else if (!ndef.isWritable) {
+              onResult(false, uid, 'This tag is locked (read-only)');
+            } else if (size > ndef.maxSize) {
+              onResult(false, uid,
+                  'Too big: $size bytes, this tag holds ${ndef.maxSize}');
+            } else {
+              await ndef.writeNdefMessage(NdefMessage(records: records));
+              onResult(true, uid, 'Written successfully');
+            }
+          }
+        } catch (e) {
+          onResult(false, uid, 'Write failed: $e');
+        }
+        await _stopSession();
+      },
+    );
+  }
+
+  /// Makes the next tag read-only, for good. With [expectUid], only that
+  /// tag. Can't be undone, so the UI asks first.
+  Future<void> startLockSession({
+    String? expectUid,
+    required void Function(bool success, String message) onResult,
+  }) async {
+    await _stopSession();
+    _sessionActive = true;
+    await _suppressForegroundDispatch();
+
+    await NfcManager.instance.startSession(
+      pollingOptions: {
+        NfcPollingOption.iso14443,
+        NfcPollingOption.iso15693,
+      },
+      onDiscovered: (NfcTag tag) async {
+        try {
+          final uid = _extractUid(tag);
+          final ndef = NdefAndroid.from(tag);
+          if (expectUid != null && uid != expectUid) {
+            onResult(false, 'That\'s a different tag. Nothing was locked.');
+          } else if (ndef == null) {
+            onResult(false, 'Write something to this tag before locking it');
+          } else if (!ndef.isWritable) {
+            onResult(true, 'This tag was already locked');
+          } else if (!ndef.canMakeReadOnly) {
+            onResult(false, 'This tag can\'t be locked');
+          } else {
+            await ndef.makeReadOnly();
+            onResult(true, 'Tag locked. It\'s read-only for good.');
+          }
+        } catch (e) {
+          onResult(false, 'Lock failed: $e');
+        }
+        await _stopSession();
+      },
+    );
+  }
+
+  Future<TagSnapshot> _snapshot(NfcTag tag) async {
+    final android = NfcTagAndroid.from(tag);
+    final techList = [
+      for (final t in android?.techList ?? const <String>[]) t.split('.').last,
+    ];
+    final ndef = NdefAndroid.from(tag);
+    var records = const <TagRecord>[];
+    if (ndef != null) {
+      NdefMessage? msg;
+      try {
+        msg = await ndef.getNdefMessage();
+      } catch (_) {
+        msg = ndef.cachedNdefMessage; // Tag moved away mid-read.
+      }
+      records = [for (final r in msg?.records ?? const []) TagRecord.fromNdef(r)];
+    }
+    return TagSnapshot(
+      uid: _extractUid(tag),
+      techList: techList,
+      chip: TagSnapshot.guessChip(
+          techList: techList, maxSize: ndef?.maxSize, ndefType: ndef?.type),
+      ndefType: TagSnapshot.niceNdefType(ndef?.type),
+      maxSize: ndef?.maxSize,
+      isWritable: ndef?.isWritable,
+      canMakeReadOnly: ndef?.canMakeReadOnly,
+      records: records,
+      ndefFormatable: ndef == null && NdefFormatableAndroid.from(tag) != null,
     );
   }
 
@@ -318,16 +467,17 @@ class NfcService {
 
   String _detectTagType(NfcTag tag) {
     if (defaultTargetPlatform == TargetPlatform.android) {
+      // The NFC Forum type ("…type2") doesn't say which chip; NTAG21x
+      // chips are told apart by their NDEF capacity.
       final ndef = NdefAndroid.from(tag);
-      if (ndef != null) {
-        final type = ndef.type;
-        if (type.contains('1')) return 'NTAG213';
-        if (type.contains('2')) return 'NTAG215';
-        if (type.contains('4')) return 'NTAG216';
-        return type.isNotEmpty ? type : 'NDEF';
-      }
-      if (MifareClassicAndroid.from(tag) != null) return 'Mifare Classic';
-      if (MifareUltralightAndroid.from(tag) != null) return 'Mifare Ultralight';
+      final techList = [
+        for (final t in NfcTagAndroid.from(tag)?.techList ?? const <String>[])
+          t.split('.').last,
+      ];
+      final chip = TagSnapshot.guessChip(
+          techList: techList, maxSize: ndef?.maxSize, ndefType: ndef?.type);
+      if (chip != null) return chip;
+      if (ndef != null) return 'NDEF';
     }
     return 'Unknown';
   }

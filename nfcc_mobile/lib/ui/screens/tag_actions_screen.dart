@@ -8,17 +8,17 @@ import '../../services/database_service.dart';
 import '../../services/nfc_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/pc_quick_actions.dart';
-import 'automation_editor_screen.dart';
+import 'tag_action_editor_screen.dart';
 import 'scan_history_screen.dart';
 
-class RoutinesScreen extends StatefulWidget {
-  const RoutinesScreen({super.key});
+class TagActionsScreen extends StatefulWidget {
+  const TagActionsScreen({super.key});
 
   @override
-  State<RoutinesScreen> createState() => _RoutinesScreenState();
+  State<TagActionsScreen> createState() => _TagActionsScreenState();
 }
 
-class _RoutinesScreenState extends State<RoutinesScreen> {
+class _TagActionsScreenState extends State<TagActionsScreen> {
   List<Automation> _routines = [];
   Map<String, TagScanLog> _lastScans = {};
   bool _loading = true;
@@ -75,7 +75,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surfaceHigh,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Delete Smart NFC?',
+        title: const Text('Delete tag action?',
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
         content: Text('Delete "${r.name}"? This can\'t be undone.',
             style: const TextStyle(color: AppColors.textSecondary, fontSize: 14)),
@@ -117,7 +117,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
     _load();
     if (mounted && fresh != null) {
       await Navigator.push(context,
-          MaterialPageRoute(builder: (_) => AutomationEditorScreen(automation: fresh)));
+          MaterialPageRoute(builder: (_) => TagActionEditorScreen(automation: fresh)));
       _load();
     }
   }
@@ -224,7 +224,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
               _menuItem(ctx, Icons.edit_rounded, AppColors.accentBlue, 'Edit', () async {
                 Navigator.pop(ctx);
                 await Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => AutomationEditorScreen(automation: r)));
+                    MaterialPageRoute(builder: (_) => TagActionEditorScreen(automation: r)));
                 _load();
               }),
               _menuItem(ctx, Icons.copy_rounded, AppColors.accentCyan, 'Duplicate', () {
@@ -238,7 +238,9 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
               _menuItem(ctx, Icons.history_rounded, AppColors.accentPurple, 'Scan History', () {
                 Navigator.pop(ctx);
                 Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => const ScanHistoryScreen()));
+                    MaterialPageRoute(builder: (_) => r.tagUid == null
+                        ? const ScanHistoryScreen()
+                        : ScanHistoryScreen(tagUid: r.tagUid, title: r.name)));
               }),
               _menuItem(ctx, Icons.delete_rounded, AppColors.error, 'Delete', () {
                 Navigator.pop(ctx);
@@ -292,16 +294,6 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
     }
   }
 
-  IconData _conditionIcon(String type) {
-    switch (type) {
-      case 'time': return Icons.schedule_rounded;
-      case 'day': return Icons.calendar_today_rounded;
-      case 'btConnected': return Icons.bluetooth_rounded;
-      case 'wifiConnected': return Icons.wifi_rounded;
-      default: return Icons.tune_rounded;
-    }
-  }
-
   IconData _actionIcon(String actionType, ActionTarget target) {
     if (target == ActionTarget.pc) return Icons.desktop_windows_rounded;
     switch (actionType) {
@@ -341,7 +333,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text('Routines',
+        title: const Text('Tag actions',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
       ),
       body: _loading
@@ -364,7 +356,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
                             onChanged: (v) => setState(() => _query = v),
                             style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
                             decoration: InputDecoration(
-                              hintText: 'Search routines...',
+                              hintText: 'Search tag actions...',
                               hintStyle: const TextStyle(color: AppColors.textTertiary, fontSize: 13),
                               prefixIcon: const Icon(Icons.search_rounded, size: 18, color: AppColors.textTertiary),
                               isDense: true, filled: true,
@@ -391,7 +383,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
         onPressed: () async {
           hapticMedium();
           await Navigator.push(context,
-              MaterialPageRoute(builder: (_) => const AutomationEditorScreen()));
+              MaterialPageRoute(builder: (_) => const TagActionEditorScreen()));
           _load();
         },
         backgroundColor: AppColors.accentWhite,
@@ -399,7 +391,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         icon: const Icon(Icons.add_rounded),
-        label: const Text('New routine',
+        label: const Text('New tag action',
             style: TextStyle(fontWeight: FontWeight.w700)),
       ),
     );
@@ -430,12 +422,12 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
                   size: 38, color: AppColors.nfcGlow),
             ),
             const SizedBox(height: 20),
-            const Text('No routines yet',
+            const Text('No tag actions yet',
                 style: TextStyle(color: AppColors.textPrimary,
                     fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
             const Text(
-              'Create a routine and write it to an NFC tag.\nTap the tag anytime to trigger it.',
+              'Pick what a tag does, on your phone or PC,\nwrite it to a tag, and tap to run it.',
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.textTertiary, fontSize: 13, height: 1.5),
             ),
@@ -450,19 +442,10 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
 
   Widget _buildCard(Automation r) {
     final color = _accent(r);
-    final actionCount = r.branches.fold<int>(0, (s, b) => s + b.actions.length);
-    final condTypes = <String>{};
-    for (final b in r.branches) {
-      for (final sc in b.subConditions) {
-        condTypes.add(sc.type);
-      }
-    }
+    final actionCount = r.tapActions.length;
     final actionIcons = <IconData>[];
-    for (final b in r.branches) {
-      for (final a in b.actions) {
-        if (actionIcons.length >= 3) break;
-        actionIcons.add(_actionIcon(a.actionType, a.target));
-      }
+    for (final a in r.tapActions.take(3)) {
+      actionIcons.add(_actionIcon(a.actionType, a.target));
     }
 
     return Dismissible(
@@ -496,7 +479,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
             onTap: () async {
               hapticLight();
               await Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => AutomationEditorScreen(automation: r)));
+                  MaterialPageRoute(builder: (_) => TagActionEditorScreen(automation: r)));
               _load();
             },
             child: Padding(
@@ -529,15 +512,12 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
                             Text(r.name, style: TextStyle(
                                 color: r.isEnabled ? AppColors.textPrimary : AppColors.textSecondary,
                                 fontSize: 16, fontWeight: FontWeight.w600)),
-                            if (condTypes.isNotEmpty) ...[
+                            if (actionIcons.isNotEmpty) ...[
                               const SizedBox(height: 4),
                               Row(
                                 children: [
-                                  ...condTypes.take(3).map((t) => Padding(
-                                    padding: const EdgeInsets.only(right: 4),
-                                    child: Icon(_conditionIcon(t), size: 13, color: AppColors.textTertiary),
-                                  )),
-                                  if (actionIcons.isNotEmpty) ...[
+                                  const Icon(Icons.nfc_rounded, size: 13, color: AppColors.textTertiary),
+                                  ...[
                                     Container(
                                       width: 1, height: 10,
                                       margin: const EdgeInsets.symmetric(horizontal: 4),
@@ -570,9 +550,12 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      _chip(Icons.alt_route_rounded, '${r.branches.length}'),
-                      const SizedBox(width: 6),
-                      _chip(Icons.play_arrow_rounded, '$actionCount'),
+                      _chip(Icons.play_arrow_rounded,
+                          '$actionCount ${actionCount == 1 ? 'action' : 'actions'}'),
+                      if (r.hasSchedule) ...[
+                        const SizedBox(width: 6),
+                        _chip(Icons.event_busy_rounded, 'Old schedule'),
+                      ],
                       const SizedBox(width: 6),
                       if (_lastScans.containsKey(r.name)) ...[
                         Container(

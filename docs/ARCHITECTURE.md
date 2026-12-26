@@ -17,19 +17,20 @@
 
 ## Why the tag only stores a UID
 
-The tag never holds automation data. The mobile app keeps the full automation/tracker/todo definitions in `nfcc.db` and looks them up by the UID that the NFC chip emits. This means:
+The tag never holds automation data. The mobile app keeps the full tag action and CONECTR log definitions in `nfcc.db` and looks them up by the UID that the NFC chip emits. This means:
 
 - Stickers stay cheap (NTAG213, 180 bytes is plenty).
 - Re-assigning a tag doesn't require re-writing it.
 - Privacy — a lost tag only reveals its UID.
 
-Exception: when you write a routine to a tag, the app also stores `NFCC:<automation_id>` in an NDEF record so a fresh install can resolve it.
+Exception: when you write a tag action to a tag, the app also stores `NFCC:<automation_id>` (or `NFCC_L:<id>` for a CONECTR log) in an NDEF record so a fresh install can resolve it.
 
 ## Components
 
 ### `nfcc_mobile/` (Flutter Android)
 - Reads/writes NFC tags (`nfc_manager` package).
-- Evaluates automation conditions (time/day/wifi SSID/bluetooth device).
+- Reads, copies, writes, erases and locks tags (NFC toolkit).
+- Evaluates per-action "only if" conditions (Wi-Fi SSID / Bluetooth device).
 - Dispatches actions to the phone via Android platform channels.
 - Talks to the PC over WebSocket (`web_socket_channel`).
 - Persists state in SQLite (`sqflite`).
@@ -48,35 +49,28 @@ Exception: when you write a routine to a tag, the app also stores `NFCC:<automat
 
 ## Data model (mobile)
 
-Six core tables plus three for the tracking/todo layer:
-
 | Table              | Purpose                                            |
 | ------------------ | -------------------------------------------------- |
 | `nfc_tags`         | Discovered UIDs + scan count + nickname            |
-| `automations`      | Routine definitions                                |
-| `condition_branches` | IF/ELSE IF/ELSE branches per automation          |
-| `action_items`     | Phone and PC actions per branch                    |
+| `automations`      | Tag actions (stored as automations)                |
+| `condition_branches` | One "always" branch per tag action (old routines may hold time/day branches) |
+| `action_items`     | Phone and PC actions, with optional "only if"      |
 | `tag_scan_logs`    | History of tag taps + outcome                      |
 | `paired_pcs`       | Known PC endpoints                                 |
-| `trackers`         | Counter + IN/OUT toggle definitions                |
-| `tracker_tags`     | Many-to-many tag ↔ tracker                        |
-| `tracker_logs`     | Each tap appends one row                           |
-| `todos`            | Daily/one-off tasks with streak + reminder time    |
-| `todo_tags`        | Many-to-many tag ↔ todo                           |
-| `todo_completions` | Daily completion dedup'd by `date_key`             |
+| `conectr_logs`, `conectr_log_tags` | CONECTR logs and their tags        |
+| `saved_tags`       | Saved tag contents (records as JSON) to write again |
+
+The tracker and TODO tables from 1.2–1.6 are still created so old databases open, but nothing reads them since 1.7; PLANR does reminders and to-dos.
 
 See [`nfcc_mobile/lib/services/database_service.dart`](../nfcc_mobile/lib/services/database_service.dart) for the schema.
 
 ## Tap dispatch flow
 
 1. Android NFC intent fires, `NfcIntentService` forwards UID + NDEF to `SilentExecutor`.
-2. `_dispatchTrackers(uid)` — for each paired tracker:
-   - Counter → append `per_tap_amount`.
-   - Toggle → look up last state, flip IN↔OUT.
-3. `_dispatchTodos(uid)` — toggle today's completion (silent) or, in foreground, show `TodoTapSheet` so the user can pick.
-4. Automation lookup via `NFCC:<id>` NDEF or `tag_uid` DB link → evaluate branches → execute actions.
-5. Haptic: 2x short = success, 1x long = failure.
-6. Scan log written.
+2. `dispatchConectrLogs(uid)` — each paired CONECTR log is sent to CONECTR, which brings it to XPENC / FITNS to accept.
+3. Tag action lookup via `NFCC:<id>` NDEF or `tag_uid` DB link → run its actions in order (old routines still evaluate their stored branches).
+4. Haptic: 2x short = success, 1x long = failure.
+5. Scan log written.
 
 ## Local-only networking
 

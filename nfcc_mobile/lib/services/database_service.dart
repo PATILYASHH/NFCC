@@ -6,11 +6,8 @@ import '../models/condition_branch.dart';
 import '../models/action_item.dart';
 import '../models/tag_scan_log.dart';
 import '../models/paired_pc.dart';
-import '../models/tracker.dart';
-import '../models/tracker_log.dart';
-import '../models/todo.dart';
-import '../models/todo_completion.dart';
 import '../models/conectr_log.dart';
+import '../models/saved_tag.dart';
 import 'phone_clipboard_service.dart';
 
 class DatabaseService {
@@ -29,7 +26,7 @@ class DatabaseService {
     final path = join(await getDatabasesPath(), 'nfcc.db');
     return openDatabase(
       path,
-      version: 4,
+      version: 5,
       onConfigure: (db) async {
         // sqflite defaults to FK off — turn it on so ON DELETE CASCADE works.
         await db.execute('PRAGMA foreign_keys = ON');
@@ -39,11 +36,13 @@ class DatabaseService {
         await _createTrackerTodoTables(db);
         await _addTodoReminderTime(db);
         await _createConectrLogTables(db);
+        await _createSavedTagsTable(db);
       },
       onUpgrade: (db, oldV, newV) async {
         if (oldV < 2) await _createTrackerTodoTables(db);
         if (oldV < 3) await _addTodoReminderTime(db);
         if (oldV < 4) await _createConectrLogTables(db);
+        if (oldV < 5) await _createSavedTagsTable(db);
       },
     );
   }
@@ -74,12 +73,50 @@ class DatabaseService {
     ''');
   }
 
+  /// Saved tags (v5): tag contents kept to write again.
+  Future<void> _createSavedTagsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS saved_tags (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        records_json TEXT NOT NULL,
+        source_uid TEXT,
+        chip TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+  }
+
+  Future<List<SavedTag>> getSavedTags() async {
+    final db = await database;
+    final rows = await db.query('saved_tags', orderBy: 'updated_at DESC');
+    return rows.map(SavedTag.fromMap).toList();
+  }
+
+  Future<int> insertSavedTag(SavedTag t) async {
+    final db = await database;
+    return db.insert('saved_tags', t.toMap()..remove('id'));
+  }
+
+  Future<void> updateSavedTag(SavedTag t) async {
+    final db = await database;
+    await db.update('saved_tags', t.toMap(), where: 'id = ?', whereArgs: [t.id]);
+  }
+
+  Future<void> deleteSavedTag(int id) async {
+    final db = await database;
+    await db.delete('saved_tags', where: 'id = ?', whereArgs: [id]);
+  }
+
   Future<void> _addTodoReminderTime(Database db) async {
     try {
       await db.execute('ALTER TABLE todos ADD COLUMN reminder_time TEXT');
     } catch (_) { /* column may already exist */ }
   }
 
+  /// Trackers and TODOs (v2), retired in 1.7 now that PLANR does them.
+  /// The tables stay so old databases still open; nothing reads them.
   Future<void> _createTrackerTodoTables(Database db) async {
     await db.execute('''
       CREATE TABLE trackers (
@@ -408,6 +445,17 @@ class DatabaseService {
     );
   }
 
+  /// CONECTR logs sent since local midnight (each log counted once).
+  Future<int> todayConectrSends() async {
+    final db = await database;
+    final now = DateTime.now();
+    final midnight = DateTime(now.year, now.month, now.day).toIso8601String();
+    final rows = await db.rawQuery(
+        'SELECT COUNT(*) AS n FROM conectr_logs WHERE last_fired_at >= ?',
+        [midnight]);
+    return (rows.first['n'] as num?)?.toInt() ?? 0;
+  }
+
   Future<List<TagScanLog>> getRecentScans({int limit = 20}) async {
     final db = await database;
     final rows = await db.query('tag_scan_logs',
@@ -439,81 +487,6 @@ class DatabaseService {
   Future<void> deletePairedPc(String id) async {
     final db = await database;
     await db.delete('paired_pcs', where: 'id = ?', whereArgs: [id]);
-  }
-
-  // ── Trackers ─────────────────────────────────────────────────────────────
-
-  Future<List<String>> _tagsForTracker(Database db, int trackerId) async {
-    final rows = await db.query('tracker_tags',
-        where: 'tracker_id = ?', whereArgs: [trackerId]);
-    return rows.map((r) => r['tag_uid'] as String).toList();
-  }
-
-  Future<List<Tracker>> getAllTrackers() async {
-    final db = await database;
-    final rows = await db.query('trackers', orderBy: 'updated_at DESC');
-    final out = <Tracker>[];
-    for (final r in rows) {
-      final tags = await _tagsForTracker(db, r['id'] as int);
-      out.add(Tracker.fromMap(r, tagUids: tags));
-    }
-    return out;
-  }
-
-  Future<Tracker?> getTrackerById(int id) async {
-    final db = await database;
-    final rows = await db.query('trackers', where: 'id = ?', whereArgs: [id]);
-    if (rows.isEmpty) return null;
-    final tags = await _tagsForTracker(db, id);
-    return Tracker.fromMap(rows.first, tagUids: tags);
-  }
-
-  Future<List<Tracker>> getTrackersForTagUid(String uid) async {
-    final db = await database;
-    final rows = await db.rawQuery('''
-      SELECT t.* FROM trackers t
-      INNER JOIN tracker_tags tt ON tt.tracker_id = t.id
-      WHERE tt.tag_uid = ?
-    ''', [uid]);
-    final out = <Tracker>[];
-    for (final r in rows) {
-      final tags = await _tagsForTracker(db, r['id'] as int);
-      out.add(Tracker.fromMap(r, tagUids: tags));
-    }
-    return out;
-  }
-
-  Future<int> insertTracker(Tracker t) async {
-    final db = await database;
-    final id = await db.insert('trackers', t.toMap());
-    for (final uid in t.tagUids) {
-      await db.insert(
-        'tracker_tags',
-        {'tracker_id': id, 'tag_uid': uid},
-        conflictAlgorithm: ConflictAlgorithm.ignore,
-      );
-    }
-    return id;
-  }
-
-  Future<void> updateTracker(Tracker t) async {
-    final db = await database;
-    await db
-        .update('trackers', t.toMap(), where: 'id = ?', whereArgs: [t.id]);
-    await db.delete('tracker_tags',
-        where: 'tracker_id = ?', whereArgs: [t.id]);
-    for (final uid in t.tagUids) {
-      await db.insert(
-        'tracker_tags',
-        {'tracker_id': t.id, 'tag_uid': uid},
-        conflictAlgorithm: ConflictAlgorithm.ignore,
-      );
-    }
-  }
-
-  Future<void> deleteTracker(int id) async {
-    final db = await database;
-    await db.delete('trackers', where: 'id = ?', whereArgs: [id]);
   }
 
   // ── CONECTR logs ─────────────────────────────────────────────────────────
@@ -600,201 +573,5 @@ class DatabaseService {
   Future<void> deleteConectrLog(int id) async {
     final db = await database;
     await db.delete('conectr_logs', where: 'id = ?', whereArgs: [id]);
-  }
-
-  // ── Tracker Logs ─────────────────────────────────────────────────────────
-
-  Future<int> insertTrackerLog(TrackerLog log) async {
-    final db = await database;
-    return db.insert('tracker_logs', log.toMap());
-  }
-
-  Future<List<TrackerLog>> getLogsForTracker(int trackerId, {int limit = 100}) async {
-    final db = await database;
-    final rows = await db.query('tracker_logs',
-        where: 'tracker_id = ?',
-        whereArgs: [trackerId],
-        orderBy: 'ts DESC',
-        limit: limit);
-    return rows.map(TrackerLog.fromMap).toList();
-  }
-
-  Future<TrackerLog?> getLastLogForTracker(int trackerId) async {
-    final db = await database;
-    final rows = await db.query('tracker_logs',
-        where: 'tracker_id = ?',
-        whereArgs: [trackerId],
-        orderBy: 'ts DESC',
-        limit: 1);
-    if (rows.isEmpty) return null;
-    return TrackerLog.fromMap(rows.first);
-  }
-
-  /// Total value logged today (local day) for a tracker.
-  Future<double> getTodayTotal(int trackerId) async {
-    final db = await database;
-    final now = DateTime.now();
-    final start = DateTime(now.year, now.month, now.day).toIso8601String();
-    final rows = await db.rawQuery('''
-      SELECT COALESCE(SUM(value), 0) AS total FROM tracker_logs
-      WHERE tracker_id = ? AND ts >= ?
-    ''', [trackerId, start]);
-    return (rows.first['total'] as num).toDouble();
-  }
-
-  Future<void> deleteTrackerLog(int id) async {
-    final db = await database;
-    await db.delete('tracker_logs', where: 'id = ?', whereArgs: [id]);
-  }
-
-  // ── Todos ───────────────────────────────────────────────────────────────
-
-  Future<List<String>> _tagsForTodo(Database db, int todoId) async {
-    final rows = await db.query('todo_tags',
-        where: 'todo_id = ?', whereArgs: [todoId]);
-    return rows.map((r) => r['tag_uid'] as String).toList();
-  }
-
-  Future<bool> _todoDoneToday(Database db, int todoId) async {
-    final key = TodoCompletion.dateKeyFor(DateTime.now());
-    final rows = await db.query('todo_completions',
-        where: 'todo_id = ? AND date_key = ?', whereArgs: [todoId, key]);
-    return rows.isNotEmpty;
-  }
-
-  Future<List<Todo>> getAllTodos() async {
-    final db = await database;
-    final rows = await db.query('todos', orderBy: 'updated_at DESC');
-    final out = <Todo>[];
-    for (final r in rows) {
-      final tags = await _tagsForTodo(db, r['id'] as int);
-      final done = await _todoDoneToday(db, r['id'] as int);
-      out.add(Todo.fromMap(r, tagUids: tags, doneToday: done));
-    }
-    return out;
-  }
-
-  Future<Todo?> getTodoById(int id) async {
-    final db = await database;
-    final rows = await db.query('todos', where: 'id = ?', whereArgs: [id]);
-    if (rows.isEmpty) return null;
-    final tags = await _tagsForTodo(db, id);
-    final done = await _todoDoneToday(db, id);
-    return Todo.fromMap(rows.first, tagUids: tags, doneToday: done);
-  }
-
-  Future<List<Todo>> getTodosForTagUid(String uid) async {
-    final db = await database;
-    final rows = await db.rawQuery('''
-      SELECT t.* FROM todos t
-      INNER JOIN todo_tags tt ON tt.todo_id = t.id
-      WHERE tt.tag_uid = ?
-    ''', [uid]);
-    final out = <Todo>[];
-    for (final r in rows) {
-      final tags = await _tagsForTodo(db, r['id'] as int);
-      final done = await _todoDoneToday(db, r['id'] as int);
-      out.add(Todo.fromMap(r, tagUids: tags, doneToday: done));
-    }
-    return out;
-  }
-
-  Future<int> insertTodo(Todo t) async {
-    final db = await database;
-    final id = await db.insert('todos', t.toMap());
-    for (final uid in t.tagUids) {
-      await db.insert(
-        'todo_tags',
-        {'todo_id': id, 'tag_uid': uid},
-        conflictAlgorithm: ConflictAlgorithm.ignore,
-      );
-    }
-    return id;
-  }
-
-  Future<void> updateTodo(Todo t) async {
-    final db = await database;
-    await db.update('todos', t.toMap(), where: 'id = ?', whereArgs: [t.id]);
-    await db
-        .delete('todo_tags', where: 'todo_id = ?', whereArgs: [t.id]);
-    for (final uid in t.tagUids) {
-      await db.insert(
-        'todo_tags',
-        {'todo_id': t.id, 'tag_uid': uid},
-        conflictAlgorithm: ConflictAlgorithm.ignore,
-      );
-    }
-  }
-
-  Future<void> deleteTodo(int id) async {
-    final db = await database;
-    await db.delete('todos', where: 'id = ?', whereArgs: [id]);
-  }
-
-  // ── Todo Completions ────────────────────────────────────────────────────
-
-  /// Toggle today's completion. Returns new doneToday state.
-  Future<bool> toggleTodoCompletionToday(int todoId, {String? tagUid}) async {
-    final db = await database;
-    final key = TodoCompletion.dateKeyFor(DateTime.now());
-    final existing = await db.query('todo_completions',
-        where: 'todo_id = ? AND date_key = ?', whereArgs: [todoId, key]);
-    if (existing.isNotEmpty) {
-      await db.delete('todo_completions',
-          where: 'todo_id = ? AND date_key = ?', whereArgs: [todoId, key]);
-      await _recomputeStreak(db, todoId);
-      return false;
-    }
-    await db.insert('todo_completions', {
-      'todo_id': todoId,
-      'tag_uid': tagUid,
-      'completed_at': DateTime.now().toIso8601String(),
-      'date_key': key,
-    });
-    await _recomputeStreak(db, todoId);
-    return true;
-  }
-
-  Future<void> _recomputeStreak(Database db, int todoId) async {
-    // Streak = consecutive days (including today or yesterday) completed.
-    final rows = await db.query('todo_completions',
-        where: 'todo_id = ?',
-        whereArgs: [todoId],
-        orderBy: 'date_key DESC');
-    final done = rows.map((r) => r['date_key'] as String).toSet();
-    var streak = 0;
-    var cursor = DateTime.now();
-    // Allow streak to hold if today missing but yesterday done.
-    if (!done.contains(TodoCompletion.dateKeyFor(cursor))) {
-      cursor = cursor.subtract(const Duration(days: 1));
-    }
-    while (done.contains(TodoCompletion.dateKeyFor(cursor))) {
-      streak++;
-      cursor = cursor.subtract(const Duration(days: 1));
-    }
-    final existing = await db
-        .query('todos', where: 'id = ?', whereArgs: [todoId], limit: 1);
-    if (existing.isEmpty) return;
-    final best = (existing.first['best_streak'] as int? ?? 0);
-    await db.update(
-      'todos',
-      {
-        'streak': streak,
-        'best_streak': streak > best ? streak : best,
-        'updated_at': DateTime.now().toIso8601String(),
-      },
-      where: 'id = ?',
-      whereArgs: [todoId],
-    );
-  }
-
-  Future<List<TodoCompletion>> getCompletionsForTodo(int todoId, {int limit = 60}) async {
-    final db = await database;
-    final rows = await db.query('todo_completions',
-        where: 'todo_id = ?',
-        whereArgs: [todoId],
-        orderBy: 'completed_at DESC',
-        limit: limit);
-    return rows.map(TodoCompletion.fromMap).toList();
   }
 }
