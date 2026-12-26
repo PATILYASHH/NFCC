@@ -8,9 +8,11 @@ FEATURES
 
 • NFC toolkit — read everything on a tag (chip, memory, lock state, every record), copy one tag onto another, erase, lock read-only, and keep saved tags with several records to write again.
 
-• Tag actions — a tag runs a list of phone and PC actions on every tap. 28 phone actions built in, each with an optional "only if" on Wi-Fi or Bluetooth.
+• Tags that tell PLANR — PLANR, ExoSynk Labs' offline planner, runs the routine you set for a tag when you tap it.
 
-• One tag, many jobs — a single tag can run its tag action and several CONECTR logs in one tap.
+• One action per tag — on this phone or your paired PC, including Smart Switch to open what's on your phone on the PC.
+
+• One tag, many jobs — the same tap can tell PLANR, send CONECTR logs and run its action.
 
 • NFC Writer — write URLs, Wi-Fi credentials, phone numbers, SMS, email, location (pick on map), app launchers and UPI payment links to your tags.
 

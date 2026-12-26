@@ -26,7 +26,7 @@ class DatabaseService {
     final path = join(await getDatabasesPath(), 'nfcc.db');
     return openDatabase(
       path,
-      version: 5,
+      version: 6,
       onConfigure: (db) async {
         // sqflite defaults to FK off — turn it on so ON DELETE CASCADE works.
         await db.execute('PRAGMA foreign_keys = ON');
@@ -37,14 +37,80 @@ class DatabaseService {
         await _addTodoReminderTime(db);
         await _createConectrLogTables(db);
         await _createSavedTagsTable(db);
+        await _createTagLinksTable(db);
       },
       onUpgrade: (db, oldV, newV) async {
         if (oldV < 2) await _createTrackerTodoTables(db);
         if (oldV < 3) await _addTodoReminderTime(db);
         if (oldV < 4) await _createConectrLogTables(db);
         if (oldV < 5) await _createSavedTagsTable(db);
+        if (oldV < 6) await _createTagLinksTable(db);
       },
     );
+  }
+
+  /// Tag links (v6): which tags tell PLANR when they're tapped.
+  Future<void> _createTagLinksTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS tag_links (
+        tag_uid TEXT PRIMARY KEY,
+        to_planr INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+  }
+
+  Future<bool> tagSendsToPlanr(String uid) async {
+    final db = await database;
+    final rows = await db.query('tag_links',
+        where: 'tag_uid = ? AND to_planr = 1', whereArgs: [uid]);
+    return rows.isNotEmpty;
+  }
+
+  Future<void> setTagSendsToPlanr(String uid, bool on) async {
+    final db = await database;
+    await db.insert('tag_links', {'tag_uid': uid, 'to_planr': on ? 1 : 0},
+        conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<Set<String>> planrTagUids() async {
+    final db = await database;
+    final rows = await db.query('tag_links', where: 'to_planr = 1');
+    return {for (final r in rows) r['tag_uid'] as String};
+  }
+
+  /// The one device action a tag runs (stored as a one-step automation).
+  Future<Automation?> getTagAutomation(String uid) async {
+    final db = await database;
+    final rows = await db.query('automations',
+        where: 'tag_uid = ?', whereArgs: [uid], orderBy: 'updated_at DESC', limit: 1);
+    if (rows.isEmpty) return null;
+    final branches = await getBranchesForAutomation(rows.first['id'] as int);
+    return Automation.fromMap(rows.first, branches);
+  }
+
+  /// Sets (or with null, clears) the one action [uid] runs on a tap.
+  Future<void> setTagAction(String uid, String tagName, ActionItem? action) async {
+    final existing = await getTagAutomation(uid);
+    if (action == null) {
+      if (existing?.id != null) await deleteAutomation(existing!.id!);
+      return;
+    }
+    final now = DateTime.now();
+    final branches = [
+      ConditionBranch(
+        orderIndex: 0,
+        type: ConditionType.always,
+        actions: [action.copyWith(orderIndex: 0)],
+      ),
+    ];
+    if (existing == null) {
+      await insertAutomation(Automation(
+          name: tagName, tagUid: uid, branches: branches,
+          createdAt: now, updatedAt: now));
+    } else {
+      await updateAutomation(existing.copyWith(
+          name: tagName, branches: branches, isEnabled: true, updatedAt: now));
+    }
   }
 
   /// CONECTR logs (v4): tags that log into XPENC / FITNS through CONECTR.

@@ -2,13 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../models/action_item.dart';
 import '../models/automation.dart';
-import '../models/condition_branch.dart';
 import '../models/nfc_tag.dart';
 import '../models/tag_scan_log.dart';
 import 'conectr_service.dart';
 import 'database_service.dart';
 import 'nfc_intent_service.dart';
 import 'pc_connection_service.dart';
+import 'planr_service.dart';
 import 'phone_clipboard_service.dart';
 import 'smart_switch_capture_service.dart';
 
@@ -49,93 +49,60 @@ class SilentExecutor {
       }
     }
 
-    // ── Dispatch CONECTR logs bound to this tag ──
-    final conectr = await dispatchConectrLogs(uid);
-    final extraFired = conectr.summaries.isNotEmpty;
+    // A tag can do three things, all optional and all in one tap:
+    //  • tell PLANR it was tapped (PLANR runs the routine set for it),
+    //  • send its CONECTR logs,
+    //  • run one action on this phone or a paired device.
+    final summaries = <String>[];
+    var fails = 0;
+    String? firstError;
 
-    // Find automation from NDEF data (NFCC:<id>)
+    if (await _db.tagSendsToPlanr(uid)) {
+      final sent = await const PlanrService().tagTapped(uid, name: tag.nickname);
+      if (sent) {
+        summaries.add('Sent to PLANR');
+      } else {
+        fails++;
+        firstError ??= 'PLANR isn\'t installed';
+      }
+    }
+
+    final conectr = await dispatchConectrLogs(uid);
+    summaries.addAll(conectr.summaries);
+    fails += conectr.failures;
+    firstError ??= conectr.firstError;
+
+    // The tag's one action: by NDEF handle (NFCC:<id>, written by older
+    // versions) or by UID. Old multi-step routines run their first action
+    // only; schedules and conditions live in PLANR now.
     Automation? automation;
     if (ndefText != null && ndefText.startsWith('NFCC:')) {
       final autoId = int.tryParse(ndefText.substring(5));
-      if (autoId != null) {
-        automation = await _db.getAutomationById(autoId);
-        debugPrint('NFCC: Found automation by NDEF: ${automation?.name}');
+      if (autoId != null) automation = await _db.getAutomationById(autoId);
+    }
+    automation ??= await _db.getAutomationByTagUid(uid);
+    final action = (automation != null && automation.isEnabled)
+        ? automation.tapActions.firstOrNull
+        : null;
+    if (action != null) {
+      final ok = await _exec(action);
+      if (ok) {
+        summaries.add(action.displayName);
+      } else {
+        fails++;
+        firstError ??= '${action.displayName} failed';
       }
     }
-    // Fallback: DB link
-    automation ??= await _db.getAutomationByTagUid(uid);
 
-    if (automation == null || !automation.isEnabled) {
-      if (extraFired) {
-        debugPrint('NFCC: No tag action but sent CONECTR logs');
-        await _vibrate(success: conectr.failures == 0);
-        await _logScan(
-            uid,
-            tag.nickname,
-            null,
-            conectr.summaries.join(' · '),
-            conectr.failures == 0,
-            conectr.firstError);
-        await NfcIntentService().retreatIfColdStartDispatch();
-        return;
-      }
-      debugPrint('NFCC: No automation found or disabled');
+    if (summaries.isEmpty && fails == 0) {
+      debugPrint('NFCC: Nothing set up on this tag');
       await _vibrate(success: false);
       await _logScan(uid, tag.nickname, null, null, false, 'No automation');
-      await NfcIntentService().retreatIfColdStartDispatch();
-      return;
+    } else {
+      await _vibrate(success: fails == 0);
+      await _logScan(uid, tag.nickname, automation?.name,
+          summaries.isEmpty ? null : summaries.join(' · '), fails == 0, firstError);
     }
-
-    // Evaluate conditions - first match wins (async - checks real device state)
-    ConditionBranch? matched;
-    for (final branch in automation.branches) {
-      if (await branch.evaluate()) {
-        matched = branch;
-        break;
-      }
-    }
-
-    if (matched == null) {
-      debugPrint('NFCC: No condition matched');
-      // CONECTR logs on this tag still ran.
-      await _vibrate(success: extraFired && conectr.failures == 0);
-      await _logScan(uid, tag.nickname, automation.name, null, false, 'No match');
-      await NfcIntentService().retreatIfColdStartDispatch();
-      return;
-    }
-
-    debugPrint('NFCC: Matched branch: ${matched.label}, ${matched.actions.length} actions');
-
-    // Execute actions (with per-action conditions)
-    int fails = conectr.failures;
-    for (final action in matched.actions) {
-      if (action.delayMs > 0) {
-        await Future.delayed(Duration(milliseconds: action.delayMs));
-      }
-
-      // Check per-action "only if" condition
-      if (action.onlyIf != null) {
-        final condMet = await action.onlyIf!.evaluate();
-        debugPrint('NFCC: Action ${action.actionType} onlyIf ${action.onlyIf!.label} -> $condMet');
-        if (condMet) {
-          final ok = await _exec(action);
-          if (!ok) fails++;
-        } else {
-          // Run else actions if condition not met
-          for (final elseAction in action.elseActions) {
-            await _exec(elseAction);
-          }
-          debugPrint('NFCC: Skipped ${action.actionType} (condition not met), ran ${action.elseActions.length} else actions');
-        }
-      } else {
-        final ok = await _exec(action);
-        if (!ok) fails++;
-        debugPrint('NFCC: Action ${action.actionType} -> ${ok ? "OK" : "FAIL"}');
-      }
-    }
-
-    await _vibrate(success: fails == 0);
-    await _logScan(uid, tag.nickname, automation.name, matched.label, fails == 0, null);
     debugPrint('NFCC: Done. $fails failures.');
 
     // If MainActivity was launched purely to flush this tap (cold start),

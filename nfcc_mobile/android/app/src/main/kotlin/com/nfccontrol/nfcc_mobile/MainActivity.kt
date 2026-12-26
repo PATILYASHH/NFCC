@@ -103,6 +103,10 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ConectrBridge.CHANNEL)
             .setMethodCallHandler(ConectrBridge(applicationContext))
 
+        // PLANR channel - tags that tell PLANR they were tapped (see PlanrBridge.kt)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PlanrBridge.CHANNEL)
+            .setMethodCallHandler(PlanrBridge(applicationContext))
+
         // Event channel for streaming NFC tag data to Flutter
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, NFC_EVENT_CHANNEL)
             .setStreamHandler(object : EventChannel.StreamHandler {

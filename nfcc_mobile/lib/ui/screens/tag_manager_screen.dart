@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'tag_screen.dart';
 import '../../services/database_service.dart';
 import '../../models/nfc_tag.dart';
 import '../theme/app_theme.dart';
-import 'scan_history_screen.dart';
 
 class TagManagerScreen extends StatefulWidget {
   const TagManagerScreen({super.key});
@@ -134,16 +134,6 @@ class _TagManagerScreenState extends State<TagManagerScreen> {
     }
   }
 
-  void _navigateToScanHistory(NfcTag tag) {
-    hapticLight();
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ScanHistoryScreen(
-            tagUid: tag.uid, title: tag.nickname ?? tag.uid),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -206,7 +196,8 @@ class _TagManagerScreenState extends State<TagManagerScreen> {
           ),
           const SizedBox(height: 6),
           const Text(
-            'Scan an NFC tag to see it here',
+            textAlign: TextAlign.center,
+            'Tap any tag on the back of your phone,\nor read one in the NFC toolkit, to add it here',
             style: TextStyle(color: AppColors.textTertiary, fontSize: 13),
           ),
         ],
@@ -278,7 +269,12 @@ class _TagManagerScreenState extends State<TagManagerScreen> {
         }
       },
       child: GestureDetector(
-        onTap: () => _navigateToScanHistory(tag),
+        onTap: () async {
+          hapticLight();
+          await Navigator.push(context,
+              MaterialPageRoute(builder: (_) => TagScreen(tag: tag)));
+          _loadTags();
+        },
         onLongPress: () => _editNickname(tag),
         child: Container(
           margin: const EdgeInsets.only(bottom: 10),

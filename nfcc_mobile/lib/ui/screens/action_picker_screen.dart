@@ -4,6 +4,7 @@ import 'package:installed_apps/app_info.dart';
 import '../../models/action_item.dart';
 import '../theme/app_theme.dart';
 import '../widgets/pc_app_picker_sheet.dart';
+import '../widgets/smart_switch_permission_sheet.dart';
 
 /// Full-page action picker - Samsung style categorized list
 class ActionPickerScreen extends StatelessWidget {
@@ -137,6 +138,18 @@ class _PcActionsPage extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
+        // ── Send to PC ──
+        _sectionLabel('SEND TO PC'),
+        const SizedBox(height: 8),
+        _ActionItem(icon: Icons.swap_horiz_rounded, color: AppColors.nfcGlow,
+            title: 'Send what\'s on screen',
+            subtitle: 'Smart Switch: open the page you\'re on, on the PC',
+            onTap: (ctx) async {
+              await SmartSwitchPermissionSheet.show(ctx);
+              if (ctx.mounted) _returnAction(ctx, 'smartSwitch', ActionTarget.pc);
+            }),
+        const SizedBox(height: 20),
+
         // ── Window Management ──
         _sectionLabel('WINDOW MANAGEMENT'),
         const SizedBox(height: 8),

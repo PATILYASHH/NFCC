@@ -56,16 +56,15 @@ Everything an NFC tool app does:
 - **Erase** — wipes a tag's contents.
 - **Lock** — makes a tag read-only **for good**. Nothing can write, erase or unlock it after that, so NFCC asks first.
 
-### Tag actions
-A tag runs one list of actions, in order, every time it's tapped:
-- **Desk mode** (tag on desk) → Phone: DND on · PC: launch VS Code, launch Tally
+### My tags
+Every tag you tap is listed under **My tags**. Open one to choose what it does, in any mix:
+- **Tell PLANR** — PLANR runs the routine you set for this tag. In PLANR, add a routine that starts *When a tag is tapped* and pick the tag. Routines, schedules, timers and conditions all live in PLANR now.
+- **Run an action** — one action on this phone or your paired PC, like Do Not Disturb, launching VS Code, pasting your phone clipboard on the PC, or **Smart Switch** (open the page you're on, on the PC).
+- **Log to XPENC or FITNS** — through CONECTR, as above.
 
-Phone actions run on the phone; PC actions go to the paired computer. Any action can have an **only if** on a Wi-Fi network or Bluetooth device (with an optional action to run otherwise). **Save and write to a tag** saves and writes in one go.
+**Test it without the tag** runs all three as a real tap would. Reading a tag in the NFC toolkit also offers **What this tag does**, which adds it to My tags.
 
-Time and day schedules (the old IF / ELSE IF routines) moved to PLANR in 1.7. Old routines keep running as they were until you edit one; saving it keeps its first set of actions and runs them on every tap.
-
-### Test a tag
-**Test a tag** on the home screen runs a saved tag's tag action and CONECTR logs without the sticker, and tells you what happened.
+Tags set up as tag actions in 1.7 keep working and run their first action. Their other actions and any "only if" are no longer used; put them in a PLANR routine instead.
 
 ## NFC Writer tab
 
@@ -78,10 +77,10 @@ Write common payloads to a tag:
 - Business card (coming soon)
 
 Writing from within the app stores an NDEF handle:
-- `NFCC:<id>` — tag action
+- `NFCC:<id>` — a tag's action (written by 1.7 and earlier)
 - `NFCC_L:<id>` — CONECTR log
 
-A fresh install that imports the same tag action or log by id will auto-pair the physical tag on its first tap. Tags written by older versions as `NFCC_T:` (tracker) or `NFCC_D:` (TODO) are ignored now; the toolkit shows them as retired.
+A fresh install that imports the same action or log by id will auto-pair the physical tag on its first tap. Tags written by older versions as `NFCC_T:` (tracker) or `NFCC_D:` (TODO) are ignored now; the toolkit shows them as retired.
 
 ## Launch PC App (action editor)
 
@@ -96,7 +95,7 @@ On the PC side this calls the companion's `launch_app` action, which resolves th
 
 Copy something on the phone, click into any text box on the PC, tap the tag — the text is pasted at the PC cursor (and left on the PC clipboard).
 
-Setup: create a tag action (stick it near your keyboard) and add the PC action **Keyboard & Editing → Paste phone clipboard**.
+Setup: open a tag in **My tags** (stick it near your keyboard), tap **Run an action** and pick the PC action **Keyboard & Editing → Paste phone clipboard**.
 
 - Android 10+ only lets the focused app read the clipboard, so for these tags NFCC's invisible tap handler waits for focus (~100–200 ms) before reading. Android 12+ shows a "NFCC pasted from your clipboard" toast — that's expected. Other tags never touch the clipboard.
 - Text only, up to 100,000 characters. The clip is held in memory for the tap and never saved on the phone; the PC log records only its length.
