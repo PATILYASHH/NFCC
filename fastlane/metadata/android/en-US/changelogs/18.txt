@@ -1,0 +1,3 @@
+ORBTR 1.8.2
+• Shared clipboard: copy on your computer, paste on your phone, and send your phone clipboard with one tap.
+• New ORBTR icon.

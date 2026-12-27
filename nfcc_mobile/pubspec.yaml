@@ -2,7 +2,7 @@ name: nfcc_mobile
 description: "ORBTR: NFC tags and your phone connected to your computers"
 publish_to: 'none'
 
-version: 1.8.1+17
+version: 1.8.2+18
 
 environment:
   sdk: ^3.10.8
