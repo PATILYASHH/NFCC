@@ -8,7 +8,7 @@ Run `flutter pub deps` to see the full transitive tree.
 
 | Package                | Version | License        | Purpose                                    |
 | ---------------------- | ------- | -------------- | ------------------------------------------ |
-| `nfc_manager`          | ^4.0.0  | BSD-3-Clause   | NFC read/write/format                      |
+| `nfc_manager`          | ^4.4.0  | BSD-3-Clause   | NFC read/write/format                      |
 | `provider`             | ^6.1.2  | MIT            | App state management                       |
 | `sqflite`              | ^2.3.0  | BSD-2-Clause   | Local SQLite database                      |
 | `sqflite_common_ffi_web` | ^1.1.1 | MIT            | SQLite on web (preview build only)         |

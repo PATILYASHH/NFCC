@@ -1,0 +1,2 @@
+ORBTR 1.8.1
+• Fixes ORBTR closing as soon as it opens on newer Android.
