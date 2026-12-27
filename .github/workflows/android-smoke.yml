@@ -1,0 +1,73 @@
+# Opens the app on Android emulators and fails if it crashes on start,
+# as a fresh install. One run also opens the released 1.8.0 APK.
+name: Android opens without crashing
+
+on:
+  pull_request:
+    paths:
+      - 'nfcc_mobile/**'
+      - 'packages/orbtr_link/**'
+      - '.github/workflows/android-smoke.yml'
+      - '.github/scripts/android_smoke.sh'
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    name: Open on Android ${{ matrix.api }}${{ matrix.which == 'released' && ' (released 1.8.0 APK)' || '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 35, 36]
+        which: [this-pr]
+        include:
+          - api: 36
+            which: released
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Released 1.8.0 APK
+        if: matrix.which == 'released'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v.1.8.0" --jq '.assets[]|select(.name=="app-release.apk")|.id')
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > new.apk
+      - uses: actions/setup-java@v4
+        if: matrix.which == 'this-pr'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        if: matrix.which == 'this-pr'
+        with:
+          channel: stable
+          cache: true
+      - name: Build release APK
+        if: matrix.which == 'this-pr'
+        working-directory: nfcc_mobile
+        run: |
+          flutter pub get
+          flutter build apk --release --no-tree-shake-icons --target-platform android-x64
+          cp build/app/outputs/flutter-apk/app-release.apk ../new.apk
+      - name: Open it on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          NEW_APK: new.apk
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot
+          script: sh .github/scripts/android_smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-logs-${{ matrix.api }}-${{ matrix.which }}
+          path: smoke-logs/
