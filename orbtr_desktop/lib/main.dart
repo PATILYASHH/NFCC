@@ -6,6 +6,7 @@ import 'package:orbtr_link/orbtr_link.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'actions.dart';
+import 'clipboard_share.dart';
 import 'phone_alerts.dart';
 import 'system_notifier.dart';
 
@@ -50,13 +51,16 @@ class _Event {
 }
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, this.node, this.alerts});
+  const HomePage({super.key, this.node, this.alerts, this.clipboard});
 
   /// Injected in tests; otherwise made from the saved identity.
   final OrbtrNode? node;
 
   /// Injected in tests; otherwise shown as the computer's own notifications too.
   final PhoneAlerts? alerts;
+
+  /// Injected in tests; otherwise the system clipboard.
+  final DesktopClipboard? clipboard;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -71,6 +75,7 @@ class _HomePageState extends State<HomePage> {
   List<String> _ips = [];
   String? _error;
   late final PhoneAlerts _alerts = widget.alerts ?? PhoneAlerts();
+  DesktopClipboard? _clipboard;
 
   @override
   void initState() {
@@ -81,6 +86,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    _clipboard?.dispose();
     _alerts.removeListener(_changed);
     super.dispose();
   }
@@ -111,8 +117,10 @@ class _HomePageState extends State<HomePage> {
   Future<void> _start() async {
     try {
       var node = widget.node;
+      var clipboard = widget.clipboard;
       if (node == null) {
         final dir = Directory('${(await getApplicationSupportDirectory()).path}/orbtr');
+        clipboard ??= DesktopClipboard(settings: File('${dir.path}/settings.json'));
         final identity = await loadOrCreateIdentity(File('${dir.path}/identity.json'),
             name: Platform.localHostname, type: DeviceType.desktop);
         node = OrbtrNode(identity: identity, trust: FileTrustStore(File('${dir.path}/trust.json')));
@@ -130,6 +138,10 @@ class _HomePageState extends State<HomePage> {
         return Packet(PacketType.actionResult, r.toJson());
       });
       _alerts.attach(node);
+      clipboard ??= DesktopClipboard();
+      clipboard.sync.received.listen((c) => _log('Clipboard from ${c.from}'));
+      await clipboard.attach(node);
+      _clipboard = clipboard;
       if (widget.alerts == null && LocalSystemNotifier.supported) {
         final system = LocalSystemNotifier((id, action) => _fromSystem(id, action));
         await system.init();
@@ -264,6 +276,24 @@ class _HomePageState extends State<HomePage> {
                       ),
                       const Text('Actions from phones', style: TextStyle(color: _muted, fontSize: 13)),
                       Switch(value: _allowActions, onChanged: (v) => setState(() => _allowActions = v)),
+                    ]),
+                    Row(children: [
+                      const Expanded(
+                        child: Text(
+                          'Shared clipboard: text you copy here goes to your paired devices, and theirs comes here.',
+                          style: TextStyle(color: _faint, fontSize: 12.5),
+                        ),
+                      ),
+                      const Text('Shared clipboard', style: TextStyle(color: _muted, fontSize: 13)),
+                      Switch(
+                        value: _clipboard?.on ?? false,
+                        onChanged: _clipboard == null
+                            ? null
+                            : (v) async {
+                                await _clipboard!.setOn(v);
+                                if (mounted) setState(() {});
+                              },
+                      ),
                     ]),
                     const SizedBox(height: 4),
                     Text(

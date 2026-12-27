@@ -151,6 +151,33 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <!-- Shared clipboard: takes focus for a moment to read what you copied, or takes
+             Share → ORBTR from any app, and sends it to paired devices (see ClipboardShare.kt). -->
+        <activity
+            android:name=".ClipboardSendActivity"
+            android:exported="true"
+            android:label="Send to my devices"
+            android:launchMode="singleInstance"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity="com.nfccontrol.clipboard">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+        <service
+            android:name=".ClipboardTileService"
+            android:exported="true"
+            android:icon="@android:drawable/ic_menu_send"
+            android:label="Send clipboard"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <!-- Tags linked to PLANR, read-only (see TagsProvider.kt). -->
         <provider
             android:name=".TagsProvider"

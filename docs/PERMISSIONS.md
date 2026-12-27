@@ -70,6 +70,10 @@ No new permission. These use **notification access** (the `BIND_NOTIFICATION_LIS
 
 Nothing is stored or sent anywhere else. Answer and Decline press the notification's own buttons, so ORBTR doesn't ask for `READ_PHONE_STATE`, `READ_CALL_LOG` or `ANSWER_PHONE_CALLS`. Mute uses `MODIFY_AUDIO_SETTINGS` (already declared) to turn the ringer down until the call ends.
 
+## Shared clipboard (off until the user turns it on)
+
+No new permission. Android lets an app read the clipboard only while it's on screen, so the phone sends what you copied only when you tap: the "Send clipboard" quick settings tile (a `BIND_QUICK_SETTINGS_TILE` service, which only the system can bind), the button on ORBTR's "connected" notification, the button in Devices, or Share → ORBTR. Text copied on a paired computer is written to the phone's clipboard when it arrives. Nothing is stored or sent anywhere but your paired devices.
+
 ## CONECTR logs (no permission)
 
 Tags that log into XPENC and FITNS talk to the CONECTR app on the same phone through its content provider (`com.yash.xpenc.conectr.nfcc`). ORBTR makes no network request for this; CONECTR does the syncing. The `<queries>` entries for `com.yash.xpenc.conectr`, `com.yash.xpenc` and `com.trakvrs.fitns` only let ORBTR see whether those apps are installed and open them.

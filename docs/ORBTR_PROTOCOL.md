@@ -41,6 +41,7 @@ One JSON object per line, at most 1 MiB: `{"type", "id"?, "re"?, "body"}`. A req
 | `orbtr.capabilities` | — | `{"actions":[…]}` the device can run |
 | `orbtr.action.run` | `{"action":"lockPc","params":{…}}` | `orbtr.action.result {"ok":bool,"error"?,"data"?}` |
 | `orbtr.share.url` | `{"url":"https://…"}` | `orbtr.action.result` |
+| `orbtr.clipboard` | `{"id","text","from"}`: put this text on the clipboard. Each device applies an id once and passes it to its other paired devices, so a phone paired with two computers carries a copy between them. Text only, up to 100,000 characters; ignored while the receiver has sharing off. | — |
 | `orbtr.notification` | phone → computer: `{"key","app","appName","title","text","at","call":bool,"actions":[{"id":int,"title","kind":"answer"\|"decline"\|"other"}]}`. Sent again when it changes. | — |
 | `orbtr.notification.removed` | phone → computer: `{"key"}` (dismissed, answered, or sharing turned off) | — |
 | `orbtr.notification.action` | computer → phone: `{"key","id"}` presses that button on the phone | `{"ok":bool,"error"?}` |
