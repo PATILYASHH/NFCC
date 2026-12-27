@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../services/orbtr_service.dart';
 import '../../services/phone_alerts_service.dart';
+import '../../services/clipboard_share_service.dart';
 import '../theme/app_theme.dart';
 import 'pc_connect_screen.dart';
 import 'tag_toolkit_screen.dart' show askText, snack, confirm;
@@ -188,6 +189,9 @@ class _DevicesScreenState extends State<DevicesScreen> {
                     style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
               ),
             ),
+            const SizedBox(height: 18),
+            const _Label('SHARED CLIPBOARD'),
+            const _ClipboardSection(),
             const SizedBox(height: 18),
             const _Label('ON YOUR COMPUTER'),
             const _PhoneAlertsSection(),
@@ -463,6 +467,46 @@ class _AppPickerState extends State<_AppPicker> {
                     },
                   ),
           ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Shared clipboard with paired devices.
+class _ClipboardSection extends StatelessWidget {
+  const _ClipboardSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = ClipboardShareService();
+    const titleStyle = TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w600);
+    const subStyle = TextStyle(color: AppColors.textSecondary, fontSize: 12);
+    return ListenableBuilder(
+      listenable: c,
+      builder: (context, _) => Container(
+        decoration: BoxDecoration(color: AppColors.surfaceElevated, borderRadius: BorderRadius.circular(16)),
+        child: Column(children: [
+          SwitchListTile(
+            value: c.on,
+            onChanged: c.setOn,
+            activeThumbColor: AppColors.accentWhite,
+            title: const Text('Share clipboard with my devices', style: titleStyle),
+            subtitle: const Text(
+                'Text copied on a paired computer lands on this phone. To send from the phone, use '
+                'the "Send clipboard" quick settings tile, Share → ORBTR, or the button below.',
+                style: subStyle),
+          ),
+          if (c.on)
+            ListTile(
+              leading: const Icon(Icons.send_rounded, color: AppColors.textSecondary),
+              title: const Text('Send clipboard now', style: titleStyle),
+              onTap: () async {
+                final n = await c.sendClipboard();
+                if (!context.mounted) return;
+                snack(context, n > 0 ? 'Sent to $n device${n == 1 ? '' : 's'}' : 'Nothing sent: copy something first, with a paired device online');
+              },
+            ),
         ]),
       ),
     );

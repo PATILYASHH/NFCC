@@ -11,6 +11,7 @@ import 'services/pc_connection_service.dart';
 import 'services/device_requests.dart';
 import 'services/orbtr_service.dart';
 import 'services/phone_alerts_service.dart';
+import 'services/clipboard_share_service.dart';
 import 'ui/theme/app_theme.dart';
 import 'ui/screens/home_screen.dart';
 
@@ -35,6 +36,8 @@ void main() async {
   unawaited(OrbtrService().start());
   // Calls and chosen notifications on the computer, when turned on.
   unawaited(PhoneAlertsService().start());
+  // Shared clipboard with paired devices, when turned on.
+  unawaited(ClipboardShareService().start());
   DeviceRequests.instance.init();
 
   NfcIntentService().startListening(

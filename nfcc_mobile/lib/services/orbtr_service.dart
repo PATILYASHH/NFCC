@@ -58,6 +58,16 @@ class OrbtrService extends ChangeNotifier {
   final _computerLinked = StreamController<DeviceLink>.broadcast();
   Set<String> _openComputers = {};
 
+  final _nodeUsers = <void Function(OrbtrNode)>[];
+
+  /// Calls [use] with the running node, now if there is one and again whenever
+  /// it is made anew (after a rename).
+  void onNode(void Function(OrbtrNode) use) {
+    _nodeUsers.add(use);
+    final n = _node;
+    if (n != null) use(n);
+  }
+
   /// Answers [type] packets from paired devices, now and after a restart.
   void handle(String type, PacketHandler handler) {
     _handlers[type] = handler;
@@ -139,6 +149,9 @@ class OrbtrService extends ChangeNotifier {
         _refresh();
       });
       _handlers.forEach(node.on);
+      for (final use in _nodeUsers) {
+        use(node);
+      }
       node.onDiscovered.listen((_) => notifyListeners());
       // Many phones drop Wi-Fi broadcasts unless an app asks for them.
       await _call('multicast', {'on': true});

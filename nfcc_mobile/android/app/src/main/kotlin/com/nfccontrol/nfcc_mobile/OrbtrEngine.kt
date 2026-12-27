@@ -65,6 +65,9 @@ object OrbtrEngine {
         MethodChannel(messenger, ClipboardBridge.CHANNEL).setMethodCallHandler(ClipboardBridge(app))
         MethodChannel(messenger, ConectrBridge.CHANNEL).setMethodCallHandler(ConectrBridge(app))
         MethodChannel(messenger, PlanrBridge.CHANNEL).setMethodCallHandler(PlanrBridge(app))
+        val clip = MethodChannel(messenger, ClipboardShare.CHANNEL)
+        clip.setMethodCallHandler(ClipboardShare.Bridge(app))
+        ClipboardShare.channel = clip
         val alerts = MethodChannel(messenger, PhoneAlerts.CHANNEL)
         alerts.setMethodCallHandler(PhoneAlerts.Bridge(app))
         PhoneAlerts.channel = alerts
