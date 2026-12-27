@@ -1,5 +1,5 @@
 # Opens the app on Android emulators and fails if it crashes on start,
-# as a fresh install. One run also opens the released 1.8.0 APK.
+# as a fresh install. (It caught 1.8.0's crash: nfc_manager 4.1.1 on API 36.)
 name: Android opens without crashing
 
 on:
@@ -13,7 +13,7 @@ on:
 
 jobs:
   smoke:
-    name: Open on Android ${{ matrix.api }}${{ matrix.which == 'released' && ' (released 1.8.0 APK)' || '' }}
+    name: Open on Android ${{ matrix.api }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -21,9 +21,6 @@ jobs:
       matrix:
         api: [34, 35, 36]
         which: [this-pr]
-        include:
-          - api: 36
-            which: released
     steps:
       - uses: actions/checkout@v4
       - name: Enable KVM
@@ -31,13 +28,6 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Released 1.8.0 APK
-        if: matrix.which == 'released'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v.1.8.0" --jq '.assets[]|select(.name=="app-release.apk")|.id')
-          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > new.apk
       - uses: actions/setup-java@v4
         if: matrix.which == 'this-pr'
         with:
